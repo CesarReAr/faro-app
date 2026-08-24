@@ -1345,9 +1345,7 @@ async function doLogin(){
 
   const usuario = data[0];
 
-  // Verificación de contraseña provisional
-  // En esta versión: contraseña provisional (regla retirada del historial)
-  // (ejemplos retirados del historial)
+  // Contraseña única provisional para todos los usuarios
   const expectedPass = null;
   if(pass !== expectedPass){
    showError('Contraseña incorrecta.');
