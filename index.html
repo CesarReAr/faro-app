@@ -13398,9 +13398,11 @@ const sinMes=tiendas.filter(t=>mesValido&&!t.mes).map(t=>t.id);
 // A la forma {id, day, month} que usa saveDailyHistory. Ventas con IVA, tal cual.
 // conSemanales: solo si el usuario confirma que Marcas Verdes, Selectivo, Club y Oportunidad
 // están actualizados; si no, se dejan vacíos y se conservan los anteriores.
-// Marcas Verdes en euros (mvCY) se guarda tal cual: el KPIS ya la trae sin IVA, igual que
-// el fichero MMV con el que se compara y del que cobran las tiendas su comisión.
-// 30/11/2026 (César): hasta hoy se dividía entre 1,20 y salía un 20 % más baja.
+// Marcas Verdes en euros (mvCY) se guarda SIN IVA, como el fichero MMV con el que se compara
+// y del que cobran las tiendas su comisión. El KPIS la trae CON IVA del 21 %: se divide entre
+// IVA_MMV (1,21). Comprobado el 30/11/2026 con octubre de 2025: el KPIS de T13, T27 y T81 es
+// exactamente la venta sin IVA del MMV original × 1,21. Hasta el 30/11 se dividía entre 1,20.
+const IVA_MMV=1.21;
 function _kpisFaroAExtraccion(lectura,conSemanales){
  const pos=v=>(v!==null&&v!==undefined&&Number.isFinite(Number(v))&&Number(v)>0)?Number(v):null;
  // Entradas fiables: mayores que 0 y con una conversión posible (hasta 100 %). En
@@ -13431,7 +13433,7 @@ function _kpisFaroAExtraccion(lectura,conSemanales){
    // personas: se guarda vacío. La conversión se calcula con los tickets y las
    // entradas del propio fichero, que son del mismo periodo.
    entradas:ent.entradas,entradasLY:ent.entradasLY,conversion:ent.conversion,
-   mv:sem?_pct(s.mmv,s.mmvLY):null,mvCY:sem?(s.mmv??null):null,mvLYFile:sem?(s.mmvLY??null):null,
+   mv:sem?_pct(s.mmv,s.mmvLY):null,mvCY:sem&&s.mmv!=null?s.mmv/IVA_MMV:null,mvLYFile:sem&&s.mmvLY!=null?s.mmvLY/IVA_MMV:null,
    sel:sem?_pct(s.sel,s.selLY):null,club:sem?(s.fidelizada??null):null,
    // Selectivo en euros, tal cual viene (misma base este año y el pasado).
    selCY:sem?(s.sel??null):null,selLY:sem?(s.selLY??null):null,
@@ -14184,6 +14186,8 @@ function _palancasRepetidas(filas,tienda,refDate){
 // Pura. Al subir el KPIS: tiendas cuyas Marcas Verdes del fichero son idénticas a
 // la última lectura guardada de antes de la fecha del fichero.
 function _kpisSemanalesRepetidos(lectura,filas,fechaFichero){
+ // Lo guardado va sin IVA (dividido entre IVA_MMV); el fichero, con IVA.
+ const sinIva=v=>v===null||v===undefined?null:Number(v)/IVA_MMV;
  const igual=(a,b)=>a!==null&&a!==undefined&&b!==null&&b!==undefined&&Math.abs(Number(a)-Number(b))<0.01;
  const out={repetidas:[],conDato:0,fecha:null};
  for(const t of (lectura&&lectura.tiendas)||[]){
@@ -14191,7 +14195,7 @@ function _kpisSemanalesRepetidos(lectura,filas,fechaFichero){
   out.conDato++;
   const prev=(filas||[]).filter(r=>r&&r.tienda===t.id&&r.fecha&&String(r.fecha).slice(0,10)<fechaFichero&&r.marcas_verdes_ventas_cy!==null&&r.marcas_verdes_ventas_cy!==undefined)
    .sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha))).pop();
-  if(prev&&igual(s.mmv,prev.marcas_verdes_ventas_cy)&&(s.mmvLY===null||s.mmvLY===undefined||prev.marcas_verdes_ventas_ly===null||prev.marcas_verdes_ventas_ly===undefined||igual(s.mmvLY,prev.marcas_verdes_ventas_ly))){
+  if(prev&&igual(sinIva(s.mmv),prev.marcas_verdes_ventas_cy)&&(s.mmvLY===null||s.mmvLY===undefined||prev.marcas_verdes_ventas_ly===null||prev.marcas_verdes_ventas_ly===undefined||igual(sinIva(s.mmvLY),prev.marcas_verdes_ventas_ly))){
    out.repetidas.push(t.id);
    if(!out.fecha||String(prev.fecha).slice(0,10)>out.fecha) out.fecha=String(prev.fecha).slice(0,10);
   }
