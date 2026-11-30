@@ -4982,9 +4982,15 @@ function psLineasMesCierre(x){
  const m=x.mmv;
  if(m&&m.obj>0){
   if(m.cy===null||m.cy===undefined) out.push('· Marcas Verdes: objetivo '+_eur0(m.obj)+'; todavía sin dato de este mes.');
-  else out.push('· Marcas Verdes: '+_eur0(m.cy)+' de '+_eur0(m.obj)+' ('+p(m.ratio*100)+')'
-   +(m.siguiente?'; faltan '+_eur0(Math.ceil(m.siguiente.falta))+' para el tramo del '+_mmvPct(m.siguiente.pct):'; ya en el tramo máximo')
-   +(m.fecha?' (dato al '+m.fecha.slice(8,10)+'/'+m.fecha.slice(5,7)+')':'')+'.');
+  else{
+   // 30/11/2026 (César): una sola línea que explique las dos cifras. El % es frente a los
+   // mismos días del año pasado; el tramo de comisión se mide contra el mes entero.
+   const fe=m.fecha?m.fecha.slice(8,10)+'/'+m.fecha.slice(5,7):null;
+   const vs=(m.mvPct!==null&&m.mvPct!==undefined)?', '+(m.mvPct>0?'+':'')+String(Math.round(m.mvPct*10)/10).replace('.',',')+' % frente a los mismos días del año pasado':'';
+   out.push('· Marcas Verdes: '+_eur0(m.cy)+(fe?' hasta el '+fe:' en lo que llevamos de mes')+vs+'. '
+    +'En todo '+mesTxt+' del año pasado fueron '+_eur0(m.obj)+': llevamos el '+p(m.ratio*100)
+    +(m.siguiente?'; faltan '+_eur0(Math.ceil(m.siguiente.falta))+' para el tramo del '+_mmvPct(m.siguiente.pct):'; ya en el tramo máximo')+'.');
+  }
  }
  return out.length?['Cómo va '+mesTxt+':',...out]:[];
 }
@@ -4999,7 +5005,8 @@ function psDatosMesCierre(tienda,semanaInicio){
  const mvObj=_mvRefFor(tienda,ini);
  const t=d?mmvTramoDe({...d,mvLYTarget:mvObj},o?Number(o.valor_objetivo):null,mes):null;
  return {mes,ventaObj:o?Number(o.valor_objetivo):null,venta:d&&_historyValid(d.sales)?Number(d.sales):null,
-  mmv:mvObj>0?(t?{obj:mvObj,cy:t.cy,fecha:t.fecha,ratio:t.ratio,siguiente:t.siguiente}:{obj:mvObj,cy:null}):null};
+  mmv:mvObj>0?(t?{obj:mvObj,cy:t.cy,fecha:t.fecha,ratio:t.ratio,siguiente:t.siguiente,mvPct:(d&&_historyValid(d.mv))?Number(d.mv):null}:{obj:mvObj,cy:null}):null,
+  fechaPalancas:(d&&d.weeklyKpiDate)?String(d.weeklyKpiDate).slice(0,10):null};
 }
 function psTextoObjetivos(tienda,semana,cache){
  return psObjetivosDe(tienda,semana,cache).map(o=>psEtiquetaObjetivo(o)+': '+psValorTexto(o)).join(' | ');
@@ -5034,9 +5041,16 @@ function psCierreObjetivos(tienda,semana,datosSemana,realesFamilia,cache){
 }
 // Mensaje de cierre para la tienda: lo mismo que enseña el recuadro azul, pero
 // escrito para mandarlo. Solo cifras cerradas; lo que no tiene resultado se dice.
-function psMensajeCierre(tienda,nombre,semanaInicio,cierre,firma){
+function psMensajeCierre(tienda,nombre,semanaInicio,cierre,firma,extra){
  if(!cierre) return '';
  const b=getWeekBounds(semanaInicio);
+ // Cómo va el mes (venta y Marcas Verdes frente a su objetivo): se calcula aquí porque
+ // decide si Marcas Verdes va en las palancas o en su propia línea con el tramo.
+ let mesDatos=null, lineasMes=[];
+ if(typeof psDatosMesCierre==='function'&&typeof psLineasMesCierre==='function'){
+  try{ mesDatos=psDatosMesCierre(tienda,b.start); lineasMes=psLineasMesCierre(mesDatos); }catch(e){ mesDatos=null; lineasMes=[]; }
+ }
+ const mvEnMes=!!(mesDatos&&mesDatos.mmv&&mesDatos.mmv.cy!==null&&mesDatos.mmv.cy!==undefined);
  const objetivos=(cierre.objetivos||[]).filter(c=>c&&c.objetivo!==null&&c.objetivo!==undefined);
  const linea=c=>{
   if(c.real===null||c.real===undefined) return '· '+psTextoCierre(c)+' (pendiente de cargar)';
@@ -5073,8 +5087,15 @@ function psMensajeCierre(tienda,nombre,semanaInicio,cierre,firma){
  }else{
   partes.push(hayVenta?psResumenSemanaCierre(k):'Esta semana no tenía objetivos y todavía no hay venta cargada.');
  }
- const palancas=k?psPalancasCierre(k):[];
- if(palancas.length) partes.push('','Marcas Verdes, Selectivo y Club en lo que llevamos de mes:',palancas.join('\n'));
+ const palancas=k?psPalancasCierre(k,{sinMv:mvEnMes}):[];
+ if(palancas.length){
+  // 30/11/2026: con la fecha de la lectura si es anterior al sábado de la semana que se cierra
+  // (el KPIS no siempre trae Marcas Verdes, Selectivo y Club al día).
+  const sab=(d=>{ d.setDate(d.getDate()+5); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })(new Date(b.start+'T12:00:00'));
+  const fp=(k&&k.palancas_fecha)||(mesDatos&&mesDatos.fechaPalancas)||null;
+  const nombres=mvEnMes?'Selectivo y Club':'Marcas Verdes, Selectivo y Club';
+  partes.push('',nombres+' en lo que llevamos de mes'+(fp&&fp<sab?' (dato al '+fp.slice(8,10)+'/'+fp.slice(5,7)+')':'')+':',palancas.join('\n'));
+ }
  // 02/11/2026 (César): el cierre lleva también los objetivos de la semana siguiente, si ya
  // están cargados, para mandar un solo mensaje. Sin objetivos de esa semana no se añade nada.
  if(typeof psObjetivosDe==='function'&&typeof psLineasObjetivosMensaje==='function'){
@@ -5085,10 +5106,9 @@ function psMensajeCierre(tienda,nombre,semanaInicio,cierre,firma){
  }
  // 03/11/2026 (César): cómo va el mes (venta y Marcas Verdes frente a su objetivo).
  // Los objetivos del mes se mandan aparte, una vez, con «Copiar objetivos del mes».
- if(typeof psDatosMesCierre==='function'&&typeof psLineasMesCierre==='function'){
-  let lm=[]; try{ lm=psLineasMesCierre(psDatosMesCierre(tienda,b.start)); }catch(e){ lm=[]; }
-  if(lm.length) partes.push('',lm.join('\n'));
- }
+ if(lineasMes.length) partes.push('',lineasMes.join('\n'));
+ // 30/11/2026 (César): un solo mensaje por tienda. El FOCO de la semana nueva va aquí.
+ if(extra&&extra.foco) partes.push('',extra.foco);
  const cierreFrase={
   muy_bien:'Gracias por el trabajo y la energía de toda la semana. ¡Enhorabuena, equipo! A por la siguiente.',
   bien:'Gracias por el esfuerzo de la semana. Vamos por buen camino: a por más.',
@@ -5143,7 +5163,7 @@ function _semanaKpisFaltan(k){
 // soloDatos: tras los objetivos ya hay titular; aquí van solo las cifras y su lectura.
 // Marcas Verdes, Selectivo y Club en el cierre (26/10/2026, César): siempre, suban
 // o bajen. Son el acumulado del mes que sube la central de datos los lunes, no la semana.
-function psPalancasCierre(k){
+function psPalancasCierre(k,opc){
  const n=v=>(v===null||v===undefined||!Number.isFinite(Number(v)))?null:Number(v);
  const pct=v=>(v>=0?'+':'')+v.toFixed(1).replace('.',',')+' %';
  const out=[], mv=n(k&&k.mv), sel=n(k&&k.sel), club=n(k&&k.club);
@@ -5152,7 +5172,8 @@ function psPalancasCierre(k){
   out.push('· Todavía no tenemos el dato de esta semana de Marcas Verdes, Selectivo y Club: os lo pasamos en cuanto llegue.');
   return out;
  }
- if(mv!==null) out.push('· Marcas Verdes: '+pct(mv)+' frente al año pasado.');
+ // Si el mensaje ya trae la línea de Marcas Verdes del mes (con euros y tramo), no se repite.
+ if(mv!==null&&!(opc&&opc.sinMv)) out.push('· Marcas Verdes: '+pct(mv)+' frente al año pasado.');
  if(sel!==null) out.push('· Selectivo: '+pct(sel)+' frente al año pasado.');
  if(club!==null) out.push('· Club: '+club.toFixed(1).replace('.',',')+' % de la venta con cliente identificado'
   +(club>=60?', por encima del 60 %.':', a '+(60-club).toFixed(1).replace('.',',')+' puntos del 60 %.'));
@@ -6026,13 +6047,15 @@ async function psGuardaImportacion(modo){
  const aGuardar=(psImportacion.filas||[]).filter(f=>f.estado_import==='NUEVO'||(modo==='sustituir'&&f.estado_import==='CAMBIA'));
  if(!aGuardar.length) return;
  _persistReset();
+ const alDia=(typeof _planMensajesAlDia==='function')?_planMensajesAlDia():null;
  await psGuardaFilas(aGuardar,'IMPORT_EXCEL');
  renderPersistPanel('psPersistPanel');
+ psImportacion._alDia=alDia;
  // 09/11/2026: si el mismo fichero traía resultados sin guardar, se conservan
  // (antes se perdían sin avisar y el botón «Guardar resultados» no hacía nada).
  const pendientes=(psImportacion.resultadosSemana||[]);
  psImportacion=pendientes.length?Object.assign({},psImportacion,{filas:[]}):null;
- await psTrasCambioFuentes();
+ await psTrasCambioFuentes(alDia);
 }
 
 // ── Objetivo manual ────────────────────────────────────────
@@ -6170,7 +6193,10 @@ function psRenderFuentes(){
  psRenderSelSemana();
 }
 
-async function psTrasCambioFuentes(){
+async function psTrasCambioFuentes(alDia){
+ // 30/11/2026: los mensajes no enviados que estaban al día se rehacen con lo nuevo.
+ const antes=alDia||(psImportacion&&psImportacion._alDia)||null;
+ if(antes&&antes.size&&typeof cargarPlanSemanal==='function'&&typeof _planRehaceMensajesAlDia==='function'){ await cargarPlanSemanal(); await _planRehaceMensajesAlDia(antes); }
  await renderPlanSemanal();
 }
 
@@ -6203,7 +6229,7 @@ async function psGenerarPlan(){
    if(peor&&automatico){ fila.foco_nuevo=peor.etiqueta; fila.accion=peor.accion; }
   }
   fila.kpi_objetivo=psTextoObjetivos(s.id,planSemanaInicio)||null;
-  fila.mensaje_semanal=_planMensajeTienda(fila,ctx);
+  fila.mensaje_semanal=_planMensajeUnico(s.id,fila,ctx)||null;
   if(fila.foco_nuevo&&fila.kpi_objetivo&&fila.estado==='BORRADOR') fila.estado='PREPARADO';
   await _planGuardaFila(fila);
   n++;
@@ -6646,6 +6672,7 @@ async function gsGuardaFocos(){
  if(!filas.length||gsTablaFocoOk!==true||!currentUserId) return;
  const campos=['semana_inicio','semana_fin','tienda',...GS_CAMPOS_FOCO,'formato_origen','archivo_nombre','archivo_hash','fila_origen'];
  const payload=filas.map(f=>{ const o={user_id:currentUserId,updated_at:new Date().toISOString()}; for(const c of campos) o[c]=f[c]??null; return o; });
+ const alDiaFoco=(typeof _planMensajesAlDia==='function')?_planMensajesAlDia():null;
  _persistReset();
  for(let i=0;i<payload.length;i+=200){
   const lote=payload.slice(i,i+200);
@@ -6656,8 +6683,8 @@ async function gsGuardaFocos(){
  renderPersistPanel('gsPersistPanel');
  await gsRenderImportacion();
  await gsRenderSemana();
- const tabPlan=document.getElementById('tab-plan');
- if(tabPlan&&tabPlan.classList&&tabPlan.classList.contains('active')&&typeof renderPlanSemanal==='function') await renderPlanSemanal();
+ // 30/11/2026: el FOCO entra en el mensaje de la tienda: se rehacen los que estaban al día.
+ if(typeof psTrasCambioFuentes==='function'&&planSemanaInicio) await psTrasCambioFuentes(alDiaFoco);
 }
 
 async function gsRenderSemana(){
@@ -13371,10 +13398,10 @@ const sinMes=tiendas.filter(t=>mesValido&&!t.mes).map(t=>t.id);
 // A la forma {id, day, month} que usa saveDailyHistory. Ventas con IVA, tal cual.
 // conSemanales: solo si el usuario confirma que Marcas Verdes, Selectivo, Club y Oportunidad
 // están actualizados; si no, se dejan vacíos y se conservan los anteriores.
-// Marcas Verdes en euros (mvCY) se guarda sin IVA, como el Seguimiento, porque
-// se compara con el objetivo MMV del año pasado, que va sin IVA.
+// Marcas Verdes en euros (mvCY) se guarda tal cual: el KPIS ya la trae sin IVA, igual que
+// el fichero MMV con el que se compara y del que cobran las tiendas su comisión.
+// 30/11/2026 (César): hasta hoy se dividía entre 1,20 y salía un 20 % más baja.
 function _kpisFaroAExtraccion(lectura,conSemanales){
- const sinIva=v=>v===null||v===undefined?null:v/IVA_SEGUIMIENTO;
  const pos=v=>(v!==null&&v!==undefined&&Number.isFinite(Number(v))&&Number(v)>0)?Number(v):null;
  // Entradas fiables: mayores que 0 y con una conversión posible (hasta 100 %). En
  // el fichero de varios días (24-27/09) las entradas no cubrían el bloque entero y
@@ -13404,7 +13431,7 @@ function _kpisFaroAExtraccion(lectura,conSemanales){
    // personas: se guarda vacío. La conversión se calcula con los tickets y las
    // entradas del propio fichero, que son del mismo periodo.
    entradas:ent.entradas,entradasLY:ent.entradasLY,conversion:ent.conversion,
-   mv:sem?_pct(s.mmv,s.mmvLY):null,mvCY:sem?sinIva(s.mmv):null,mvLYFile:sem?sinIva(s.mmvLY):null,
+   mv:sem?_pct(s.mmv,s.mmvLY):null,mvCY:sem?(s.mmv??null):null,mvLYFile:sem?(s.mmvLY??null):null,
    sel:sem?_pct(s.sel,s.selLY):null,club:sem?(s.fidelizada??null):null,
    // Selectivo en euros, tal cual viene (misma base este año y el pasado).
    selCY:sem?(s.sel??null):null,selLY:sem?(s.selLY??null):null,
@@ -14157,7 +14184,6 @@ function _palancasRepetidas(filas,tienda,refDate){
 // Pura. Al subir el KPIS: tiendas cuyas Marcas Verdes del fichero son idénticas a
 // la última lectura guardada de antes de la fecha del fichero.
 function _kpisSemanalesRepetidos(lectura,filas,fechaFichero){
- const sinIva=v=>v===null||v===undefined?null:Number(v)/IVA_SEGUIMIENTO;
  const igual=(a,b)=>a!==null&&a!==undefined&&b!==null&&b!==undefined&&Math.abs(Number(a)-Number(b))<0.01;
  const out={repetidas:[],conDato:0,fecha:null};
  for(const t of (lectura&&lectura.tiendas)||[]){
@@ -14165,7 +14191,7 @@ function _kpisSemanalesRepetidos(lectura,filas,fechaFichero){
   out.conDato++;
   const prev=(filas||[]).filter(r=>r&&r.tienda===t.id&&r.fecha&&String(r.fecha).slice(0,10)<fechaFichero&&r.marcas_verdes_ventas_cy!==null&&r.marcas_verdes_ventas_cy!==undefined)
    .sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha))).pop();
-  if(prev&&igual(sinIva(s.mmv),prev.marcas_verdes_ventas_cy)&&(s.mmvLY===null||s.mmvLY===undefined||prev.marcas_verdes_ventas_ly===null||prev.marcas_verdes_ventas_ly===undefined||igual(sinIva(s.mmvLY),prev.marcas_verdes_ventas_ly))){
+  if(prev&&igual(s.mmv,prev.marcas_verdes_ventas_cy)&&(s.mmvLY===null||s.mmvLY===undefined||prev.marcas_verdes_ventas_ly===null||prev.marcas_verdes_ventas_ly===undefined||igual(s.mmvLY,prev.marcas_verdes_ventas_ly))){
    out.repetidas.push(t.id);
    if(!out.fecha||String(prev.fecha).slice(0,10)>out.fecha) out.fecha=String(prev.fecha).slice(0,10);
   }
@@ -19561,14 +19587,6 @@ function _planTextoObjetivo(tienda){
  if(!lineas.length) return '';
  return lineas.map(l=>l.texto).join(' | ');
 }
-// Para el mensaje: una línea por familia, más el total de Selectivo.
-function _planObjetivoParaMensaje(tienda){
- const lineas=_planLineasObjetivo(tienda);
- if(!lineas.length) return '';
- const total=lineas.reduce((a,l)=>a+(l.euros||0),0);
- const texto=lineas.map(l=>l.texto).join('\n');
- return lineas.length>1&&total?texto+'\nTotal Selectivo: '+_planEuros(total):texto;
-}
 
 // ── Mensajes ───────────────────────────────────────────────
 
@@ -19576,78 +19594,95 @@ function _planObjetivoParaMensaje(tienda){
 // ya lo recibe la tienda en su mensaje de cierre, así que aquí va en una línea.
 // El peso está en lo que faltó (objetivos no conseguidos y dónde se deja venta),
 // el foco nuevo con su acción y los objetivos de la semana que empieza.
-function _planMensajeTienda(plan,contexto){
- const firma=currentUser||'';
- const d=contexto.anterior&&contexto.anterior.data;
- const n=v=>_planNum(v);
+// ── MENSAJE ÚNICO DE CADA TIENDA (30/11/2026, César) ─────────────────────
+// Cada tienda recibe un solo mensaje: el cierre de la semana pasada (objetivos con su
+// resultado, venta, palancas, objetivos de la semana nueva y cómo va el mes) y, al final,
+// el FOCO de la semana nueva. Hasta el 30/11 había además un «mensaje del lunes» que se
+// quedaba viejo: se preparó antes de guardar los objetivos y el cierre, decía «1 de 1
+// objetivos» y «sin objetivo informado», y se pudo marcar como enviado.
+// Sin la semana cerrada no hay mensaje: primero se cierra.
+
+// El FOCO de la semana nueva. Si la tienda no lo envió, no se le presenta como suyo el
+// que propone FARO: «FOCO DE LA SEMANA: NO ENVIADO» y cuál debería ser, y por qué.
+function _planBloqueFoco(plan,contexto){
  const pct=v=>(v>=0?'+':'')+Number(v).toFixed(1).replace('.',',')+' %';
- const partes=['Buenos días, equipo.'];
- const iniAnt=_planRestaDias(contexto.semanaInicio||planSemanaInicio,7);
- const semAnt='S'+_isoWeek(iniAnt);
- // Objetivos de la semana pasada: del cierre si se hizo; si no, la venta frente a su objetivo.
- const anterior=(typeof planCache!=='undefined'&&planCache.get)?planCache.get('__anterior__'+plan.tienda):null;
- let objAnt=(((anterior&&anterior.cierre&&anterior.cierre.objetivos)||[]).filter(c=>c&&c.objetivo!==null&&c.objetivo!==undefined&&c.real!==null&&c.real!==undefined));
- if(!objAnt.length){
-  const va=_planVentaObjetivo(plan.tienda,contexto.anterior);
-  if(va.objetivo!==null&&va.real!==null&&!va.incompleta) objAnt=[{etiqueta:'Venta semanal',objetivo:va.objetivo,real:va.real,unidad:'EUR',tipo_objetivo:'VENTA',cumplimiento_pct:va.objetivo?va.real/va.objetivo*100:null}];
- }
- const logrados=objAnt.filter(c=>c.cumplimiento_pct>=100).length;
- const eur=v=>_eur0(v);
- const cant=c=>c.unidad==='UDS'?Math.round(c.real)+' de '+Math.round(c.objetivo)+' uds':eur(c.real)+' de '+eur(c.objetivo);
- let k=null;
- if(d&&n(d.sales)!==null){
-  const pctTotal=n(d.salesLY)?_pct(d.sales,d.salesLY):null;
-  k={ventas:n(d.sales),ventas_ly:n(d.salesLY),vs_ly:n(d.vsEur)??pctTotal,
-   vs_total:n(d.vsEurReal)??pctTotal,no_comp:d.diasNoComp||[],faltan:d.diasFaltan||[],
-   tickets:n(d.tick),tickets_ly:n(d.tickLY),vs_tickets:n(d.vsTick),
-   aov:n(d.aov),aov_ly:n(d.aovLY),upt:n(d.upt),upt_ly:n(d.uptLY),
-   conv:(n(d.convTick)!==null&&Number(d.convEntries)>0)?Number(d.convTick)/Number(d.convEntries)*100:null,
-   conv_ly:(n(d.convTickLY)!==null&&Number(d.convEntriesLY)>0)?Number(d.convTickLY)/Number(d.convEntriesLY)*100:null,
-   sel:n(d.sel),mv:n(d.mv),palancas_sin_actualizar:(d.palancasSinActualizar&&d.palancasSinActualizar.desde)||null,ocas:n(d.ocas),ocas_cy:n(d.ocasCY),ocas_ly:n(d.ocasLY)};
-  // Una línea: venta, % (con el comparable si hubo festivo) y objetivos conseguidos.
-  const t=_tonoSemanaKpis(k), faltanD=_semanaKpisFaltan(k);
-  const vsTxt=t.noComp.length&&t.vsTotal!==null&&t.vsComp!==null
-   ?pct(t.vsTotal)+' frente al año pasado ('+pct(t.vsComp)+' sin contar '+_planListaDias(t.noComp.map(x=>x.fecha))+')'
-   :(t.vs!==null?pct(t.vs)+' frente al año pasado':'');
-  partes.push((faltanD.length?'La '+semAnt+' va, a falta de '+_planListaDias(faltanD)+', ':'La '+semAnt+' la cerrasteis con ')
-   +eur(k.ventas)+' de venta'+(vsTxt?', '+vsTxt:'')
-   +(objAnt.length&&!faltanD.length?'; '+logrados+' de '+objAnt.length+' objetivos conseguidos':'')+'.');
- }else partes.push('De la '+semAnt+' todavía no tenemos las ventas cargadas.');
- // Lo que faltó: objetivos no conseguidos y dónde se deja venta.
- const noLogrados=objAnt.filter(c=>c.cumplimiento_pct<100);
- const faltas=noLogrados.map(c=>'· '+c.etiqueta+': '+cant(c)+' ('+Math.round(c.cumplimiento_pct)+' %)');
- if(k){
-  const hayObjVenta=noLogrados.some(c=>c.tipo_objetivo==='VENTA'||/^venta/i.test(c.etiqueta||''));
-  faltas.push(...psVentaPerdida(k).filter(l=>!(hayObjVenta&&/^· Venta:/.test(l))));
- }
- if(faltas.length) partes.push('Lo que nos faltó y hay que recuperar:\n'+faltas.join('\n'));
  // Nombres de foco sin siglas: la tienda lee «Ticket medio», no «AOV».
  const legible=t=>String(t||'').replace(/[.\s]+$/,'').replace(/\s*\((AOV|UPT)\)/gi,'')
   .replace(/^UPT$/i,'Unidades por ticket').replace(/^AOV$/i,'Ticket medio');
- const foco=legible(plan.foco_nuevo);
+ const foco=legible(plan&&plan.foco_nuevo);
  // Sin acción escrita no se manda "(acción por definir)" a la tienda: la línea no va.
- const accion=plan.accion?String(plan.accion).replace(/[.\s]+$/,''):'';
+ const accion=plan&&plan.accion?String(plan.accion).replace(/[.\s]+$/,''):'';
  const comoTxt=accion?'\nCómo lo vamos a hacer: '+accion.charAt(0).toLowerCase()+accion.slice(1)+'.':'';
- // 19/10/2026: si la tienda no ha mandado su FOCO, no se le presenta como suyo
- // el que propone FARO: se dice NO ENVIADO y cuál debería ser, y por qué.
- if(!contexto.focoTienda){
-  const peor=_planKpiPeorTienda(contexto.anterior);
+ if(!contexto||!contexto.focoTienda){
+  const peor=contexto?_planKpiPeorTienda(contexto.anterior):null;
   const porque=peor&&foco&&legible(peor.etiqueta)===foco&&peor.valor!==null
    ?(peor.valor<0?' (es el indicador más flojo de la semana pasada: '+pct(peor.valor)+' frente al año pasado)'
     :' (es el que menos ha crecido la semana pasada: '+pct(peor.valor)+' frente al año pasado)'):'';
-  partes.push('FOCO DE LA SEMANA: NO ENVIADO.'+(foco?'\nEl foco debería ser: '+foco+porque+'.'+comoTxt:''));
- }else if(foco) partes.push('Esta semana el foco es: '+foco+'.'+comoTxt);
- // Objetivos de la semana que empieza, tal como están cargados (venta, familias
- // y otros). Lo que no existe no se inventa ni se pone a cero.
- const semanaPlan=contexto.semanaInicio||planSemanaInicio;
- const objetivos=(typeof psLineasObjetivosMensaje==='function')
-  ?psLineasObjetivosMensaje(plan.tienda,semanaPlan,contexto.semanaObjetivo).join('\n')
-  :(_planObjetivoParaMensaje(plan.tienda)||'');
- // Club (foco de empresa del trimestre): una línea junto a los objetivos.
- const club=d&&n(d.club)!==null?'Club: '+String(Number(d.club).toFixed(1)).replace('.',',')+' % de la venta con cliente identificado. Cada cliente que se da de alta cuenta.':'';
- if(objetivos||club) partes.push([objetivos?'Objetivos de esta semana:\n'+objetivos:'',club].filter(Boolean).join('\n\n'));
- partes.push('¡A por la semana! Revisaremos juntos cómo va al cierre.','Un saludo\n'+firma);
- return partes.join('\n\n').replace(/\n{3,}/g,'\n\n');
+  return 'FOCO DE LA SEMANA: NO ENVIADO.'+(foco?'\nEl foco debería ser: '+foco+porque+'.'+comoTxt:'');
+ }
+ return foco?'FOCO DE LA SEMANA: '+foco+'.'+comoTxt:'';
+}
+
+// El mensaje de la tienda con los datos de ahora. '' si la semana pasada no está cerrada.
+function _planMensajeUnico(tienda,fila,ctx){
+ const ant=(typeof planCache!=='undefined'&&planCache.get)?planCache.get('__anterior__'+tienda):null;
+ if(!ant||!ant.cierre) return '';
+ const s=(stores||[]).find(x=>x.id===tienda)||{};
+ return psMensajeCierre(tienda,s.name,_planRestaDias(planSemanaInicio,7),ant.cierre,currentUser,{foco:_planBloqueFoco(fila,ctx)});
+}
+
+// Textos que el coordinador ha retocado a mano y ha dicho que se mantienen, con el mensaje
+// que FARO daba en ese momento: si los datos cambian después, se vuelve a avisar.
+const planMsgMantener=new Map();
+const _planNormMsg=t=>String(t||'').replace(/\r\n/g,'\n').trim();
+
+// Pura sobre lo que recibe. ¿Se puede mandar el texto que hay? estado: 'ok' | 'sin_cierre' |
+// 'desactualizado'. «fresco» es el mensaje que da FARO ahora.
+function _planMensajeVigencia(texto,fresco,mantenido){
+ if(!_planNormMsg(fresco)) return {estado:'sin_cierre',fresco:''};
+ if(_planNormMsg(texto)===_planNormMsg(fresco)) return {estado:'ok',fresco};
+ if(mantenido&&mantenido===_planNormMsg(texto)+'\u0000'+_planNormMsg(fresco)) return {estado:'ok',fresco};
+ return {estado:'desactualizado',fresco};
+}
+
+// Lo que hay en pantalla para una tienda (con el foco y la acción tal como están escritos).
+function _planMensajeVigente(tienda){
+ const ctx=_planContextoTienda(tienda);
+ const fila={..._planFila(tienda,ctx)};
+ fila.foco_nuevo=_planLee('planFoco_'+tienda).trim()||fila.foco_nuevo;
+ fila.accion=_planLee('planAccion_'+tienda).trim()||fila.accion;
+ const el=document.getElementById('planMensaje_'+tienda);
+ const texto=el?el.value:(fila.mensaje_semanal||'');
+ const v=_planMensajeVigencia(texto,_planMensajeUnico(tienda,fila,ctx),planMsgMantener.get(tienda));
+ v.motivo=v.estado==='sin_cierre'
+  ?'Todavía no hay mensaje: cierra la S'+_isoWeek(_planRestaDias(planSemanaInicio,7))+' para prepararlo.'
+  :(v.estado==='desactualizado'?'El mensaje de '+tienda+' no coincide con los datos de ahora: después de prepararlo han cambiado los objetivos, los resultados, el cierre o el FOCO.':'');
+ return v;
+}
+
+// Aviso de la ficha y texto que se enseña.
+function _planMensajeEstado(tienda,fila,ctx){
+ const fresco=_planMensajeUnico(tienda,fila,ctx);
+ const texto=fila.mensaje_semanal||fresco;
+ const v=_planMensajeVigencia(texto,fresco,planMsgMantener.get(tienda));
+ const enviada=fila.estado==='ENVIADO'||fila.estado==='CERRADO';
+ const caja=(color,fondo,html)=>'<div id="planMsgAviso_'+tienda+'" style="margin-top:6px;padding:9px 12px;background:'+fondo+';border-left:3px solid '+color+';border-radius:0 8px 8px 0;font-size:11px;color:#1e293b">'+html+'</div>';
+ let aviso='<div id="planMsgAviso_'+tienda+'"></div>';
+ if(v.estado==='sin_cierre') aviso=caja('var(--amber)','var(--amber-bg)','<b>Todavía no hay mensaje.</b> Cierra la S'+_isoWeek(_planRestaDias(planSemanaInicio,7))+' (recuadro de arriba) para prepararlo. Hasta entonces no se puede copiar ni marcar como enviado.');
+ else if(v.estado==='desactualizado'&&enviada) aviso=caja('var(--red)','var(--red-bg)','<b>Lo que se marcó como enviado no coincide con los datos de ahora.</b> Comprueba qué recibió la tienda. «Regenerar mensaje» enseña el correcto.');
+ else if(v.estado==='desactualizado') aviso=caja('var(--red)','var(--red-bg)','<b>Mensaje desactualizado:</b> después de prepararlo han cambiado los objetivos, los resultados, el cierre o el FOCO. No se puede copiar ni marcar como enviado hasta que pulses «Regenerar mensaje» o, si lo has retocado a mano y está bien, «Mantener mi texto».'
+  +'<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-p" style="font-size:11px;padding:6px 10px" onclick="regenerarMensajeTienda(\''+tienda+'\')">Regenerar mensaje</button>'
+  +'<button class="btn btn-g" style="font-size:11px;padding:6px 10px" onclick="planMantenerTexto(\''+tienda+'\')">Mantener mi texto</button></div>');
+ return {texto,aviso,estado:v.estado};
+}
+
+function planMantenerTexto(tienda){
+ const v=_planMensajeVigente(tienda);
+ const el=document.getElementById('planMensaje_'+tienda);
+ if(!el||v.estado==='sin_cierre') return;
+ planMsgMantener.set(tienda,_planNormMsg(el.value)+'\u0000'+_planNormMsg(v.fresco));
+ const a=document.getElementById('planMsgAviso_'+tienda); if(a) a.innerHTML='';
+ _estadoPlan('Se mantiene tu texto para '+tienda+'. Pulsa «Guardar plan» para guardarlo.','ok');
 }
 
 function _planTotalesArea(){
@@ -19936,14 +19971,19 @@ function regenerarMensajeTienda(tienda){
  const elObj=document.getElementById('planObjetivo_'+tienda);
  if(elObj&&objEnPantalla===objGuardado&&fila.kpi_objetivo) elObj.value=fila.kpi_objetivo;
  fila.accion=_planLee('planAccion_'+tienda).trim()||fila.accion;
- const texto=_planMensajeTienda(fila,ctx);
+ const texto=_planMensajeUnico(tienda,fila,ctx);
+ if(!texto){ _estadoPlan('Todavía no hay mensaje para '+tienda+': cierra la S'+_isoWeek(_planRestaDias(planSemanaInicio,7))+' para prepararlo.','aviso'); return; }
  fila.mensaje_semanal=texto;
+ planMsgMantener.delete(tienda);
  const el=document.getElementById('planMensaje_'+tienda);
  if(el) el.value=texto;
+ const av=document.getElementById('planMsgAviso_'+tienda); if(av) av.innerHTML='';
  _planGuardaLocal();
 }
 
 async function marcarPlanEnviado(tienda){
+ const vig=_planMensajeVigente(tienda);
+ if(vig.estado!=='ok'){ alert(vig.motivo+(vig.estado==='desactualizado'?'\n\nPulsa «Regenerar mensaje» o, si lo has retocado a mano y está bien, «Mantener mi texto».':'')); return; }
  const ctx=_planContextoTienda(tienda);
  const fila=_planFila(tienda,ctx);
  fila.mensaje_semanal=_planLee('planMensaje_'+tienda)||fila.mensaje_semanal;
@@ -20013,7 +20053,7 @@ async function cerrarPlanTienda(tienda,opc){
    aov:d.aov??null,aov_ly:d.aovLY??null,upt:d.upt??null,upt_ly:d.uptLY??null,
    conv:(_historyValid(d.convTick)&&Number(d.convEntries)>0)?Number(d.convTick)/Number(d.convEntries)*100:null,
    conv_ly:(_historyValid(d.convTickLY)&&Number(d.convEntriesLY)>0)?Number(d.convTickLY)/Number(d.convEntriesLY)*100:null,
-   sel:d.sel??null,mv:d.mv??null,club:d.club??null,palancas_sin_actualizar:(d.palancasSinActualizar&&d.palancasSinActualizar.desde)||null,ocas:d.ocas??null,ocas_cy:d.ocasCY??null,ocas_ly:d.ocasLY??null,
+   sel:d.sel??null,mv:d.mv??null,club:d.club??null,palancas_fecha:d.weeklyKpiDate?String(d.weeklyKpiDate).slice(0,10):null,palancas_sin_actualizar:(d.palancasSinActualizar&&d.palancasSinActualizar.desde)||null,ocas:d.ocas??null,ocas_cy:d.ocasCY??null,ocas_ly:d.ocasLY??null,
    dias:Array.isArray(semanaReal.rows)?[...new Set(semanaReal.rows
     .filter(r=>r.tienda===tienda&&r.tipo_periodo!=='mes'&&!/_MES$/.test(r.fuente||'')&&_historyValid(r.ventas))
     .flatMap(r=>_fechasDeFila(r)).filter(f=>f>=bSem.start&&f<=bSem.end))].sort():null
@@ -20028,9 +20068,46 @@ async function cerrarPlanTienda(tienda,opc){
  const res=await _planGuardaFila(fila);
  if(res&&res.ok===false) return false;
  planCache.set('__anterior__'+tienda,fila);
+ await _planRehaceMensaje(tienda);
  // El cierre de todas las tiendas a la vez pinta una sola vez al final.
  if(!(opc&&opc.sinPintar)) renderPlanSemanal();
  return true;
+}
+
+// Rehace y guarda el mensaje de la semana nueva de una tienda que no está enviada.
+async function _planRehaceMensaje(tienda){
+ const ctx=_planContextoTienda(tienda);
+ const fila=_planFila(tienda,ctx);
+ if(fila.estado==='ENVIADO'||fila.estado==='CERRADO') return false;
+ const texto=_planMensajeUnico(tienda,fila,ctx);
+ if(!texto||_planNormMsg(texto)===_planNormMsg(fila.mensaje_semanal)) return false;
+ fila.mensaje_semanal=texto;
+ planMsgMantener.delete(tienda);
+ const r=await _planGuardaFila(fila);
+ return !(r&&r.ok===false);
+}
+// Tras guardar objetivos, resultados o FOCO: se rehacen los mensajes no enviados que
+// estaban al día con los datos de antes (los retocados a mano se avisan, no se pisan).
+async function _planRehaceMensajesAlDia(antes){
+ let n=0;
+ for(const s of (stores||[])){
+  const a=antes&&antes.get(s.id);
+  if(a===undefined) continue;
+  if(await _planRehaceMensaje(s.id)) n++;
+ }
+ return n;
+}
+// Qué mensajes no enviados coinciden ahora con lo que da FARO (para rehacer solo esos).
+function _planMensajesAlDia(){
+ const m=new Map();
+ if(typeof planCache==='undefined'||!planSemanaInicio) return m;
+ for(const s of (stores||[])){
+  const ctx=_planContextoTienda(s.id), fila=_planFila(s.id,ctx);
+  if(fila.estado==='ENVIADO'||fila.estado==='CERRADO') continue;
+  const fresco=_planMensajeUnico(s.id,fila,ctx);
+  if(!_planNormMsg(fila.mensaje_semanal)||_planNormMsg(fila.mensaje_semanal)===_planNormMsg(fresco)) m.set(s.id,true);
+ }
+ return m;
 }
 
 // Objetivo contra resultado real: desviación en euros y cumplimiento en %.
@@ -20064,6 +20141,10 @@ function _planLecturaCierre(tienda,objetivo,real,cumplimiento,familias){
 function copiarMensajePlan(id){
  const el=document.getElementById(id);
  if(!el) return;
+ if(/^planMensaje_/.test(id)){
+  const v=_planMensajeVigente(id.slice('planMensaje_'.length));
+  if(v.estado!=='ok'){ _estadoPlan(v.motivo+' No se ha copiado.','aviso'); return; }
+ }
  // Si el navegador no deja copiar, se dice: un "copiado" falso deja en el
  // portapapeles el mensaje anterior (13/10/2026, cierre de S42 en vez de S41).
  const aMano=()=>{
@@ -20073,16 +20154,6 @@ function copiarMensajePlan(id){
  };
  if(!navigator.clipboard||!navigator.clipboard.writeText){ aMano(); return; }
  navigator.clipboard.writeText(el.value).then(()=>{_estadoPlan('Mensaje copiado.','ok');}).catch(aMano);
-}
-
-// Rehace el mensaje de cierre con lo que hay guardado en el cierre de esa tienda.
-function regenerarMensajeCierre(tienda){
- // El cierre que se enseña es el de la semana evaluada (la anterior a la del plan).
- const fila=planCache.get('__anterior__'+tienda);
- const el=document.getElementById('planCierreMsg_'+tienda);
- if(!fila||!fila.cierre||!el) return;
- const s=stores.find(x=>x.id===tienda);
- el.value=psMensajeCierre(tienda,s&&s.name,_planRestaDias(planSemanaInicio,7),fila.cierre,currentUser);
 }
 
 function regenerarMensajeArea(){
@@ -20230,7 +20301,9 @@ function _cierreSemanaDatos(){
  const cierres={}, enviadas={};
  for(const t of tiendas){
   const ev=planCache.get('__anterior__'+t);
-  cierres[t]={cerrada:!!(ev&&ev.cierre),mensaje:(ev&&ev.cierre&&ev.cierre.mensaje_cierre)||''};
+  // El mensaje que se manda es el de la semana nueva (el único desde el 30/11/2026).
+  const fp=planCache.get(t);
+  cierres[t]={cerrada:!!(ev&&ev.cierre),mensaje:(fp&&fp.mensaje_semanal)||(ev&&ev.cierre&&ev.cierre.mensaje_cierre)||''};
   const f=planCache.get(t);
   enviadas[t]=!!f&&(f.estado==='ENVIADO'||f.estado==='CERRADO');
  }
@@ -20273,7 +20346,7 @@ function renderCierreSemana(){
    +'<span class="'+(t.enviada?'badge pos':'badge')+'">'+(t.enviada?'Enviada':'Sin enviar')+'</span>'
    +'<span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">'
    +(t.regenerar?btn('Regenerar',"cierreSemanaRegenerar('"+t.id+"')"):'')
-   +(t.cerrada?btn('Copiar mensaje',"copiarMensajePlan('planCierreMsg_"+t.id+"')"):'')
+   +(t.cerrada?btn('Copiar mensaje',"copiarMensajePlan('planMensaje_"+t.id+"')"):'')
    +(t.cerrada&&!t.enviada?btn('Marcar como enviado',"marcarPlanEnviado('"+t.id+"')"):'')
    +btn('Ver',"document.getElementById('planCard_"+t.id+"')?.scrollIntoView({behavior:'smooth'})")
    +'</span></div>';
@@ -20307,6 +20380,7 @@ async function cierreSemanaRegenerar(tienda,sinPintar){
  fila.cierre.mensaje_cierre=psMensajeCierre(tienda,s&&s.name,_planRestaDias(planSemanaInicio,7),fila.cierre,currentUser);
  _persistReset();
  const res=await _planGuardaFila(fila);
+ await _planRehaceMensaje(tienda);
  if(!sinPintar) await renderPlanSemanal();
  return !(res&&res.ok===false);
 }
@@ -20382,6 +20456,7 @@ async function renderPlanSemanal(){
   const semEval=_planRestaDias(planSemanaInicio,7);
   const filaEval=planCache.get('__anterior__'+s.id)||null;
   const cierre=(filaEval&&filaEval.cierre)||null;
+  const vig=_planMensajeEstado(s.id,fila,ctx);
   return '<div id="planCard_'+s.id+'" style="background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;margin-bottom:12px">'
    +'<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">'
    +'<div style="font-size:13px;font-weight:800">'+s.id+' · '+s.name+'</div>'
@@ -20464,18 +20539,12 @@ async function renderPlanSemanal(){
     }).join(''))
    +'</div>'
    +'<label style="font-size:11px;font-weight:800;color:var(--ink-soft);display:block;margin:10px 0 4px">Mensaje para la tienda</label>'
-   +'<textarea id="planMensaje_'+s.id+'" style="width:100%;min-height:150px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:10px;font-size:12px;color:var(--ink);font-family:inherit;line-height:1.6">'+_persistEsc(fila.mensaje_semanal||_planMensajeTienda(fila,ctx))+'</textarea>'
+   +'<textarea id="planMensaje_'+s.id+'" style="width:100%;min-height:150px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:10px;font-size:12px;color:var(--ink);font-family:inherit;line-height:1.6">'+_persistEsc(vig.texto)+'</textarea>'
+   +vig.aviso
    +(cierre?'<div style="margin-top:8px;padding:9px 12px;background:var(--blue-bg);border-left:3px solid var(--blue);border-radius:0 8px 8px 0;font-size:11px;color:#1e40af"><b>Cierre S'+_isoWeek(semEval)+'</b>'
      +((cierre.objetivos||[]).length?(cierre.objetivos||[]).map(c=>'<div>'+_persistEsc(psTextoCierre(c))+'</div>').join(''):'<div>'+_persistEsc(cierre.lectura||'')+'</div>')
      +'</div>'
-     // El cierre, escrito para mandarlo a la tienda. Editable antes de copiarlo.
-     +'<label style="font-size:11px;font-weight:800;color:var(--ink-soft);display:block;margin:10px 0 4px">Mensaje de cierre de S'+_isoWeek(semEval)+' para la tienda</label>'
-     +'<textarea id="planCierreMsg_'+s.id+'" style="width:100%;min-height:130px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:10px;font-size:12px;color:var(--ink);font-family:inherit;line-height:1.6">'
-     +_persistEsc(cierre.mensaje_cierre||psMensajeCierre(s.id,s.name,semEval,cierre,currentUser))+'</textarea>'
-     +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
-     +'<button class="btn btn-g" style="font-size:11px;padding:7px 12px" onclick="copiarMensajePlan(\'planCierreMsg_'+s.id+'\')">Copiar mensaje de cierre</button>'
-     +'<button class="btn btn-g" style="font-size:11px;padding:7px 12px" onclick="regenerarMensajeCierre(\''+s.id+'\')">Regenerar</button>'
-     +'</div>':'')
+     :'')
    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
    +'<button class="btn btn-g" style="font-size:11px;padding:7px 12px" onclick="regenerarMensajeTienda(\''+s.id+'\')">Regenerar mensaje</button>'
    +'<button class="btn btn-g" style="font-size:11px;padding:7px 12px" onclick="copiarMensajePlan(\'planMensaje_'+s.id+'\')">Copiar mensaje</button>'
