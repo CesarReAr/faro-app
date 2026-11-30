@@ -37,7 +37,12 @@ r=ctx._cierreSemanaPasos({...base,focos:[]});
 prueba('sin FOCO se avisa pero se puede cerrar',!paso(r,'foco').ok&&r.puedeCerrar);
 
 r=ctx._cierreSemanaPasos({...base,kpisAlDia:false});
-prueba('KPIs semanales sin subir: se avisa en el paso de datos',/KPIs semanales/.test(paso(r,'datos').texto)&&r.puedeCerrar);
+// 30/11/2026 (César): las tiendas cobran de Marcas Verdes. Sin las de la semana no se cierra,
+// salvo a propósito con «Cerrar sin Marcas Verdes» (soloFaltaMv), y el mensaje dirá que llegará.
+prueba('Marcas Verdes sin subir: se avisa en el paso de datos y no se cierra',/Marcas Verdes, Selectivo y Club aún no son de esta semana/.test(paso(r,'datos').texto)&&!paso(r,'datos').ok&&!r.puedeCerrar);
+prueba('si solo falta Marcas Verdes, se puede cerrar a propósito',r.soloFaltaMv===true&&/faltan Marcas Verdes/.test(r.bloqueo.join()));
+r=ctx._cierreSemanaPasos({...base,kpisAlDia:false,semanaCompleta:{completa:false}});
+prueba('si además falta la semana, ni siquiera sin Marcas Verdes',r.soloFaltaMv===false&&!r.puedeCerrar);
 
 const cierres={T91:{cerrada:true,mensaje:'Cierre...\nObjetivos de la semana 45 (...):'},T92:{cerrada:true,mensaje:'Cierre sin objetivos'}};
 r=ctx._cierreSemanaPasos({...base,cierres});

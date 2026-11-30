@@ -67,6 +67,50 @@ leer. Si se normalizara antes, saldría IVA doble. El KPIS y el FollowUp ya vien
 
 ---
 
+## 4 bis. Marcas Verdes · base de IVA
+
+Confirmada el 30/11/2026. Es la excepción al apartado 4: Marcas Verdes no se enseña con IVA.
+
+**Regla funcional vigente:**
+
+> Marcas Verdes se almacena, compara y analiza en FARO **sin IVA**.
+>
+> Cuando `KPIS_TIENDAS_FARO` trae el importe con IVA incluido, FARO lo convierte **una sola vez**
+> dividiendo entre 1,21.
+>
+> Las referencias MMV deben estar igualmente en base sin IVA.
+>
+> CY y LY deben compararse siempre en la misma base.
+
+- Factor vigente: `IVA_MMV = 1,21`.
+- Conversión: `importe_sin_iva = importe_con_iva / 1,21`.
+- **No utilizar 1,20 para Marcas Verdes.** `IVA_SEGUIMIENTO` (1,20) es solo para la venta y el ticket
+  medio del Seguimiento antiguo (`_normalizaIva`), y no toca ningún campo de Marcas Verdes.
+
+**Estado actual validado (30/11/2026):**
+
+- El KPIS se divide entre 1,21 al importarlo (`_kpisFaroAExtraccion`), y la comprobación de lectura
+  repetida usa la misma conversión (`_kpisSemanalesRepetidos`).
+- El MMV (`marcas_verdes_mensual`) está almacenado sin IVA: las 120 referencias de 2025 (12 meses ×
+  10 tiendas) cuadran con el fichero MMV original sin IVA.
+- KPIS y MMV están alineados en la misma base: el año pasado del KPIS a cierre de octubre coincide con
+  la referencia MMV de octubre.
+- El Seguimiento antiguo de septiembre parece estar también sin IVA, aunque no se puede validar al
+  céntimo: no guardaba el año pasado en euros y no se solapa con el KPIS.
+- No existe ninguna multiplicación por IVA que afecte actualmente a Marcas Verdes.
+
+**Riesgo documentado (pendiente de mejora futura):** si se importa un fichero MMV que venga con IVA
+incluido, por ejemplo uno hecho desde la captura de SharePoint, FARO puede guardarlo tal cual sin
+detectarlo. Eso provoca:
+
+- referencia inflada;
+- tramo incorrecto;
+- cumplimiento incorrecto.
+
+Ya ocurrió con la referencia de octubre de 2025, corregida el 30/11/2026.
+
+---
+
 ## 5. Bloques de varios días (`_neutralizeCoveredBlocks`)
 
 El KPIS (`bloque`, con `dias_incluidos`) y el Seguimiento del lunes (`viernes_sabado`) pueden traer
