@@ -65,7 +65,7 @@ Propuesta de FARO: AJUSTAR FOCO. KPI más flojo: Selectivo (-6.0%).
 
 Decisión:  AJUSTAR FOCO
 Foco:      Selectivo
-Objetivo:  Familia 08 · Tratamiento Selectivo: 1437,70 € · 120 uds
+Objetivo:  Familia 08 · Tratamiento Selectivo: 1.100,00 € · 100 uds
 Acción:    reforzar propuesta de tratamiento selectivo en cada venta relevante
 ```
 
@@ -83,7 +83,7 @@ demostrada.
 Esta semana vamos a poner el foco en Selectivo.
 
 Objetivo:
-Familia 08 · Tratamiento Selectivo: 1437,70 € · 120 uds
+Familia 08 · Tratamiento Selectivo: 1.100,00 € · 100 uds
 
 Acción:
 reforzar propuesta de tratamiento selectivo en cada venta relevante
@@ -99,14 +99,14 @@ El **mensaje de área** añade la lectura del área, el foco general (el más re
 ## 7. Ejemplo de cierre semanal
 
 ```
-T40 · Foco: Tratamiento Selectivo
-Objetivo:     1.437,70 €
-Resultado:    1.310,00 €
-Desviación:   -127,70 €
-Cumplimiento: 91,1%
+TXX · Foco: Tratamiento Selectivo
+Objetivo:     1.100,00 €
+Resultado:    1.000,00 €
+Desviación:   -100,00 €
+Cumplimiento: 90,9%
 
 Lectura FARO: El objetivo no se alcanza, aunque la tienda queda cerca:
-1.310€ frente a 1.438€ (-128€, 91,1% de cumplimiento). Conviene mantener
+1.000€ frente a 1.100€ (-100€, 90,9% de cumplimiento). Conviene mantener
 el foco una semana más y revisar unidades.
 ```
 
@@ -126,12 +126,12 @@ César manda **siempre dos familias**: **03 Maquillaje Selectivo** y **08 Tratam
 - **Mensaje de tienda** con las dos líneas y su total:
   ```
   Objetivo:
-  Maquillaje Selectivo (F03): 454,30 € · 21 uds
-  Tratamiento Selectivo (F08): 491,70 € · 16 uds
-  Total Selectivo: 946,00 €
+  Maquillaje Selectivo (F03): 440,00 € · 20 uds
+  Tratamiento Selectivo (F08): 1.100,00 € · 100 uds
+  Total Selectivo: 1.540,00 €
   ```
 - **Mensaje del área**: objetivo total desglosado por familia.
-- **Cierre por familia**: un campo de resultado real por familia, con su desviación y su cumplimiento, y además el total. Ejemplo de T40: Maquillaje 470,00 € de 445,50 € (**105,5%, cumplido**) y Tratamiento 1.310,00 € de 1.437,70 € (**91,1%**), total 94,5%. Si falta el resultado de una familia, lo dice; no lo inventa.
+- **Cierre por familia**: un campo de resultado real por familia, con su desviación y su cumplimiento, y además el total. Ejemplo (cifras inventadas): Maquillaje 462,00 € de 440,00 € (**105,0%, cumplido**) y Tratamiento 1.000,00 € de 1.100,00 € (**90,9%**), total 94,9%. Si falta el resultado de una familia, lo dice; no lo inventa.
 - **Al cargar los objetivos se regeneran los mensajes** que no están en ENVIADO ni CERRADO. **Ese era el fallo**: el objetivo quedaba cargado pero no aparecía en ningún mensaje.
 
 ### Objetivos de esta semana, sacados del PDF del área
@@ -144,7 +144,7 @@ El PDF `Objetivos_Selectivo_FARO_Semana_2026.pdf` trae las 10 tiendas y las dos 
 
 Además del Selectivo, cada tienda tiene **objetivo de venta**, en % sobre la venta de **la misma semana del año anterior**.
 
-- **Porcentaje por tienda**, con los objetivos anuales ya cargados: T13 +2%, T26 0%, T27 +3%, T30 +3%, T40 +2,5%, T53 +2,5%, T54 +4%, T56 +3,5%, T81 +5%, T85 +3%. **Editable por semana** en la ficha de la tienda, por si esa semana va otro (el semanal de +10%, o un plan puntual).
+- **Porcentaje por tienda**, con el objetivo anual de cada tienda ya cargado. **Editable por semana** en la ficha de la tienda, por si esa semana va otro (el semanal de +10%, o un plan puntual).
 - **Objetivo en euros** = venta LY comparable × (1 + %). Se usa la **venta comparable**: sin los días no comparables, ni de este año ni del anterior. Si falta la venta LY, **no se inventa objetivo**: lo dice.
 - **Veredicto**: desviación en euros, cumplimiento en % y **CONSEGUIDO / NO CONSEGUIDO**, con lo que faltó.
 
@@ -195,7 +195,7 @@ En `Objetivos_Familias` hay dos columnas más: **LY** y **Pct objetivo**.
 - Rellenas lo que vendió esa familia el año pasado y el porcentaje (normalmente **10**), y **FARO calcula el objetivo en euros**: `LY × (1 + %)`.
 - Si escribes una cifra en **Objetivo**, manda esa y no se calcula nada.
 - En la regla del objetivo queda escrito de dónde sale: del fichero o calculado por FARO.
-- Comprobado contra el PDF: T40 Color, LY 405 € + 10% = **445,50 €**; T40 Tratamiento, LY 1.307 € + 10% = **1.437,70 €**.
+- Comprobado contra el PDF de objetivos: LY × 1,10 da el mismo importe que el fichero en las dos familias (ejemplo: LY 400 € + 10% = **440,00 €**).
 
 **Las cabeceras son `Pct objetivo` y `Pct sobre LY`, sin el símbolo `%`.** Al normalizar los nombres se pierde el `%`, y entonces "% objetivo" chocaba con la columna "Objetivo" (el importe) y "% sobre LY" con la columna "LY". Los dos campos de porcentaje se buscan antes que los de importe.
 
