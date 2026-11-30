@@ -6,7 +6,7 @@ function trozo(cab){const lines=src.split('\n');const i=lines.findIndex(l=>l.sta
  // Una línea con las llaves equilibradas (const, let o función de una línea) es la pieza entera.
  const l=lines[i];if((l.match(/{/g)||[]).length===(l.match(/}/g)||[]).length&&/[;}]\s*$/.test(l))return l;let j=i+1;while(j<lines.length&&!/^[}\]]\)?\(?\)?;?\s*$/.test(lines[j]))j++;return lines.slice(i,j+1).join('\n');}
 const ctx={console,Map,Set,Number,Math,String,Date,Object,Array,RegExp,Error,JSON,TextEncoder,Uint8Array,crypto:globalThis.crypto};vm.createContext(ctx);
-vm.runInContext([...['const FARO_COMPARABILIDAD','const _ORDEN_COMPARABILIDAD','function _comparabilidadValor(','function _esComparable(','function _comparabilidadDeFilas(',
+vm.runInContext([...['const FARO_COMPARABILIDAD','const _COMPARABILIDAD_INCIDENCIA','const _ORDEN_COMPARABILIDAD','function _comparabilidadValor(','function _esComparable(','function _comparabilidadDeFilas(',
  'function _dateISO(','function _isoWeek(','function _esFuenteMes(','function _esBloque(','function _fechasDeFila(','function _visSumaDias(','function _visLunes(','const VIS_TEXTO_PROHIBIDO','function _visResumenMes(',
  'const FARO_FUENTES_DIA','function _faroDiaValor(','function _faroEstadoDia(',
  'const CMES_AVISO_LOCAL','const CMES_AVISO_VISITAS','const CMES_ESTADOS','const CMES_CLUB_OBJETIVO','const CMES_RESPONSABLE','const CMES_OBLIGATORIOS','const CMES_FUENTES',
