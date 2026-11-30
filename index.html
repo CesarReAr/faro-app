@@ -2632,7 +2632,12 @@ function renderEstadoDatos(){
    +((fidDatos||[]).length?linea(club.con===club.total,'Fichero de fidelización de '+club.mes+': <b>'+club.con+'/'+club.total+'</b> tiendas'):'')
    +(stores.some(s=>s.monthTotal)?(a=>linea(a.ok,a.texto))(_faroAvisoMes(stores)):'');
  const mesNuevo=_faroAvisoMesNuevo(hoy,hasta,hasta&&typeof _cmesLeer==='function'&&(_cmesLeer('cierres_'+hasta.slice(0,7))||[]).length>0);
- el.innerHTML='<div style="background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);padding:9px 14px;font-size:12px;color:var(--ink-mid)">'
+ // 30/11/2026 (César): las tiendas cobran de Marcas Verdes; sin la carga del lunes, aviso fijo en rojo.
+ const esAdmin=typeof currentRol!=='undefined'&&currentRol==='admin';
+ const mvAviso=e.hayDatos&&!e.kpisAlDia?'<div id="faroAvisoMv" style="margin-bottom:8px;padding:10px 14px;background:var(--red-bg);border-left:4px solid var(--red);border-radius:0 8px 8px 0;font-size:12px;color:#7f1d1d">'
+  +'<b>Marcas Verdes, Selectivo y Club sin actualizar'+(e.kpis?' desde el '+dia(e.kpis):'')+'.</b> Las tiendas cobran de Marcas Verdes: falta el KPIS del lunes con las cifras de la semana. '
+  +(esAdmin?'Al subirlo, contesta «Sí, están actualizados esta semana» si el fichero trae las cifras nuevas.':'Pídeselo a quien sube el KPIS.')+'</div>':'';
+ el.innerHTML=mvAviso+'<div style="background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);padding:9px 14px;font-size:12px;color:var(--ink-mid)">'
   +(mesNuevo?'<div style="margin-bottom:6px;padding:7px 10px;border-radius:6px;background:var(--blue-bg);color:#1e40af;font-weight:700">'+mesNuevo+'</div>':'')
   +'<div>'+(avisos.length?aviso:ok)+'Datos hasta el <b>'+dia(hasta)+'</b>'+(avisos.length?' · '+avisos.join(' · '):' · todo al día')+'</div>'
   +'<details style="margin-top:4px"><summary style="cursor:pointer;font-size:11px;color:var(--ink-faint)">Ver detalle</summary><div style="margin-top:4px">'+detalle+'</div></details>'
@@ -5051,6 +5056,9 @@ function psMensajeCierre(tienda,nombre,semanaInicio,cierre,firma,extra){
   try{ mesDatos=psDatosMesCierre(tienda,b.start); lineasMes=psLineasMesCierre(mesDatos); }catch(e){ mesDatos=null; lineasMes=[]; }
  }
  const mvEnMes=!!(mesDatos&&mesDatos.mmv&&mesDatos.mmv.cy!==null&&mesDatos.mmv.cy!==undefined);
+ // 30/11/2026: cerrada «sin Marcas Verdes»: ni palancas ni Marcas Verdes del mes con cifras viejas.
+ const pendientes=!!(cierre.semana_kpis&&cierre.semana_kpis.palancas_pendientes);
+ if(pendientes) lineasMes=lineasMes.filter(l=>!/^· Marcas Verdes/.test(l));
  const objetivos=(cierre.objetivos||[]).filter(c=>c&&c.objetivo!==null&&c.objetivo!==undefined);
  const linea=c=>{
   if(c.real===null||c.real===undefined) return '· '+psTextoCierre(c)+' (pendiente de cargar)';
@@ -5087,14 +5095,14 @@ function psMensajeCierre(tienda,nombre,semanaInicio,cierre,firma,extra){
  }else{
   partes.push(hayVenta?psResumenSemanaCierre(k):'Esta semana no tenía objetivos y todavía no hay venta cargada.');
  }
- const palancas=k?psPalancasCierre(k,{sinMv:mvEnMes}):[];
+ const palancas=pendientes?['· Todavía no tenemos el dato de esta semana de Marcas Verdes, Selectivo y Club: os lo pasamos en cuanto llegue.']:(k?psPalancasCierre(k,{sinMv:mvEnMes}):[]);
  if(palancas.length){
   // 30/11/2026: con la fecha de la lectura si es anterior al sábado de la semana que se cierra
   // (el KPIS no siempre trae Marcas Verdes, Selectivo y Club al día).
   const sab=(d=>{ d.setDate(d.getDate()+5); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })(new Date(b.start+'T12:00:00'));
   const fp=(k&&k.palancas_fecha)||(mesDatos&&mesDatos.fechaPalancas)||null;
-  const nombres=mvEnMes?'Selectivo y Club':'Marcas Verdes, Selectivo y Club';
-  partes.push('',nombres+' en lo que llevamos de mes'+(fp&&fp<sab?' (dato al '+fp.slice(8,10)+'/'+fp.slice(5,7)+')':'')+':',palancas.join('\n'));
+  const nombres=(mvEnMes&&!pendientes)?'Selectivo y Club':'Marcas Verdes, Selectivo y Club';
+  partes.push('',nombres+' en lo que llevamos de mes'+(!pendientes&&fp&&fp<sab?' (dato al '+fp.slice(8,10)+'/'+fp.slice(5,7)+')':'')+':',palancas.join('\n'));
  }
  // 02/11/2026 (César): el cierre lleva también los objetivos de la semana siguiente, si ya
  // están cargados, para mandar un solo mensaje. Sin objetivos de esa semana no se añade nada.
@@ -18973,6 +18981,13 @@ async function confirmUpload(){
    return;
   }
   const semanal=document.getElementById('weeklyStatus')?.value||'pending';
+  // 30/11/2026 (César): si Marcas Verdes ya van atrasadas, no se guarda otra vez sin ellas sin preguntarlo.
+  if(semanal!=='updated'&&typeof _faroEstadoDatos==='function'){
+   const est=_faroEstadoDatos(historicalRowsCache,_cmHoyISO());
+   if(est.hayDatos&&!est.kpisAlDia&&typeof confirm==='function'&&!confirm('Vas a guardar el KPIS SIN Marcas Verdes, Selectivo y Club.\n\n'
+    +'Llevan sin actualizar desde el '+(est.kpis?est.kpis.split('-').reverse().join('/'):'—')+' y las tiendas cobran de Marcas Verdes.\n\n'
+    +'Si el fichero ya trae las de esta semana, pulsa Cancelar y elige «Sí, están actualizados esta semana».\n\n¿Guardar igualmente sin ellas?')) return;
+  }
   applied={..._kpisFaroAExtraccion(l,semanal==='updated'),weeklyStatus:semanal};
   guardarWeeklyKpisSesion(applied.extracted);
   try{
@@ -20008,6 +20023,16 @@ async function cerrarPlanTienda(tienda,opc){
  if(!(opc&&opc.sinPreguntar)&&bSem.end>=hoyLocal&&typeof confirm==='function'
   &&!confirm('La semana S'+_isoWeek(bSem.start)+' ('+_weekKeyLabel(bSem.start,bSem.end)+') todavía no ha terminado.\n\n'
    +'Si la cierras ahora, el resultado será el de los días cargados hasta hoy.\n\n¿Cerrar igualmente '+tienda+'?')) return;
+ let sinMv=!!(opc&&opc.sinMv);
+ if(!sinMv&&typeof _faroEstadoDatos==='function'){
+  const est=_faroEstadoDatos(historicalRowsCache,hoyLocal);
+  if(est.hayDatos&&!est.kpisAlDia){
+   if(opc&&opc.sinPreguntar) return false;
+   if(typeof confirm==='function'&&!confirm('Marcas Verdes, Selectivo y Club no son de esta semana (último dato: '+(est.kpis?est.kpis.split('-').reverse().join('/'):'—')+').\n\n'
+    +'Si cierras ahora, el mensaje dirá que el dato llegará, sin cifras viejas. ¿Cerrar '+tienda+' sin Marcas Verdes?')) return false;
+   sinMv=true;
+  }
+ }
  const ctx=_planContextoTienda(tienda);
  const previa=planCache.get('__anterior__'+tienda)||null;
  const fila=previa?{...previa}:{user_id:currentUserId||null,semana_inicio:bSem.start,semana_fin:bSem.end,tienda,
@@ -20057,7 +20082,7 @@ async function cerrarPlanTienda(tienda,opc){
    aov:d.aov??null,aov_ly:d.aovLY??null,upt:d.upt??null,upt_ly:d.uptLY??null,
    conv:(_historyValid(d.convTick)&&Number(d.convEntries)>0)?Number(d.convTick)/Number(d.convEntries)*100:null,
    conv_ly:(_historyValid(d.convTickLY)&&Number(d.convEntriesLY)>0)?Number(d.convTickLY)/Number(d.convEntriesLY)*100:null,
-   sel:d.sel??null,mv:d.mv??null,club:d.club??null,palancas_fecha:d.weeklyKpiDate?String(d.weeklyKpiDate).slice(0,10):null,palancas_sin_actualizar:(d.palancasSinActualizar&&d.palancasSinActualizar.desde)||null,ocas:d.ocas??null,ocas_cy:d.ocasCY??null,ocas_ly:d.ocasLY??null,
+   sel:d.sel??null,mv:d.mv??null,club:d.club??null,palancas_pendientes:sinMv||null,palancas_fecha:d.weeklyKpiDate?String(d.weeklyKpiDate).slice(0,10):null,palancas_sin_actualizar:(d.palancasSinActualizar&&d.palancasSinActualizar.desde)||null,ocas:d.ocas??null,ocas_cy:d.ocasCY??null,ocas_ly:d.ocasLY??null,
    dias:Array.isArray(semanaReal.rows)?[...new Set(semanaReal.rows
     .filter(r=>r.tienda===tienda&&r.tipo_periodo!=='mes'&&!/_MES$/.test(r.fuente||'')&&_historyValid(r.ventas))
     .flatMap(r=>_fechasDeFila(r)).filter(f=>f>=bSem.start&&f<=bSem.end))].sort():null
@@ -20257,9 +20282,10 @@ function _cierreSemanaPasos(e){
  const lista=ts=>ts.length?ts.join(', '):'';
  // 1. Datos de la semana que se cierra
  const sc=e.semanaCompleta||{completa:false};
- const p1={clave:'datos',titulo:'Datos de la S'+_isoWeek(e.semEval),ok:!!sc.completa,
+ const mvPend=e.kpisAlDia===false;
+ const p1={clave:'datos',titulo:'Datos de la S'+_isoWeek(e.semEval),ok:!!sc.completa&&!mvPend,
   texto:(sc.completa?'Semana completa, de lunes a sábado.':(typeof _faroSemanaCompletaTexto==='function'?_faroSemanaCompletaTexto(sc):'Faltan días.'))
-   +(e.kpisAlDia===false?' Los KPIs semanales (Marcas Verdes, Selectivo, Club) aún no son de esta semana: sube el KPIS del lunes con «Sí».':'')};
+   +(mvPend?' Marcas Verdes, Selectivo y Club aún no son de esta semana: falta el KPIS del lunes con «Sí». Las tiendas cobran de Marcas Verdes: no se cierra sin ellas salvo con «Cerrar sin Marcas Verdes».':'')};
  // 2. Resultados de Colorido y Tratamiento de la semana que se cierra
  const conRes=t=>['FAMILIA_03','FAMILIA_08'].every(c=>(e.resultados||[]).some(r=>r.tienda===t&&r.semana_inicio===e.semEval&&r.categoria===c&&r.resultado_eur!==null&&r.resultado_eur!==undefined));
  const sinRes=tiendas.filter(t=>!conRes(t));
@@ -20281,7 +20307,9 @@ function _cierreSemanaPasos(e){
  // 5. Cerrar: solo con la semana completa, los resultados y los objetivos guardados.
  const cierres=e.cierres||{};
  const porCerrar=tiendas.filter(t=>!(cierres[t]&&cierres[t].cerrada));
- const bloqueo=[!p1.ok&&'la S'+_isoWeek(e.semEval)+' no está completa',!p2.ok&&'faltan resultados',!p3.ok&&'faltan objetivos de Selectivo'].filter(Boolean);
+ const bloqueo=[!sc.completa&&'la S'+_isoWeek(e.semEval)+' no está completa',mvPend&&'faltan Marcas Verdes, Selectivo y Club de la semana',!p2.ok&&'faltan resultados',!p3.ok&&'faltan objetivos de Selectivo'].filter(Boolean);
+ // Solo falta Marcas Verdes: se puede cerrar a propósito, y el mensaje dirá que el dato llegará.
+ const soloFaltaMv=mvPend&&bloqueo.length===1;
  // Un cierre guardado antes de cargar los objetivos de la semana nueva no los lleva: hay que regenerarlo.
  const conObjSig=t=>(e.objetivos||[]).some(o=>o.tienda===t&&o.semana_inicio===e.semPlan);
  const sinObjEnMensaje=tiendas.filter(t=>cierres[t]&&cierres[t].cerrada&&conObjSig(t)&&!/Objetivos de la semana /.test(cierres[t].mensaje||''));
@@ -20294,7 +20322,7 @@ function _cierreSemanaPasos(e){
  const sinEnviar=tiendas.filter(t=>!enviadas[t]);
  const p6={clave:'enviar',titulo:'Enviar a las tiendas',ok:!sinEnviar.length,
   texto:(tiendas.length-sinEnviar.length)+'/'+tiendas.length+' enviadas'+(sinEnviar.length?' · faltan '+lista(sinEnviar):'')+'.'};
- return {pasos:[p1,p2,p3,p4,p5,p6],puedeCerrar:!bloqueo.length&&porCerrar.length>0,bloqueo,porCerrar,sinObjEnMensaje,
+ return {pasos:[p1,p2,p3,p4,p5,p6],puedeCerrar:!bloqueo.length&&porCerrar.length>0,soloFaltaMv:soloFaltaMv&&porCerrar.length>0,bloqueo,porCerrar,sinObjEnMensaje,
   tiendas:tiendas.map(t=>({id:t,cerrada:!!(cierres[t]&&cierres[t].cerrada),enviada:!!enviadas[t],regenerar:sinObjEnMensaje.includes(t)}))};
 }
 
@@ -20331,6 +20359,7 @@ function renderCierreSemana(){
   objetivos:btn('Subir plantilla de objetivos y resultados',"document.getElementById('psObjetivosInput').click()"),
   foco:btn('Importar FOCO',"document.getElementById('gsFocoInput').click()"),
   cerrar:(r.porCerrar.length?btn('Cerrar '+(r.porCerrar.length===1?'la tienda que falta':'las '+r.porCerrar.length+' tiendas que faltan'),'cierreSemanaCerrarTodas()',true,!r.puedeCerrar):'')
+   +(r.soloFaltaMv?' '+btn('Cerrar sin Marcas Verdes','cierreSemanaCerrarTodas(true)'):'')
    +(r.sinObjEnMensaje.length?' '+btn('Regenerar '+(r.sinObjEnMensaje.length===1?'el mensaje':'los '+r.sinObjEnMensaje.length+' mensajes'),'cierreSemanaRegenerarTodos()'):''),
   enviar:''};
  const hechos=r.pasos.filter(p=>p.ok).length;
@@ -20365,13 +20394,14 @@ function renderCierreSemana(){
   +'</div>';
 }
 
-async function cierreSemanaCerrarTodas(){
+async function cierreSemanaCerrarTodas(sinMvPedido){
  const r=_cierreSemanaPasos(_cierreSemanaDatos());
- if(!r.puedeCerrar){ _estadoPlan('Todavía no se puede cerrar: '+r.bloqueo.join(', ')+'.','aviso'); return; }
+ const sinMv=sinMvPedido===true&&r.soloFaltaMv;
+ if(!r.puedeCerrar&&!sinMv){ _estadoPlan('Todavía no se puede cerrar: '+r.bloqueo.join(', ')+'.','aviso'); return; }
  const semE='S'+_isoWeek(_planRestaDias(planSemanaInicio,7));
- if(typeof confirm==='function'&&!confirm('Se cierra la '+semE+' en '+r.porCerrar.join(', ')+'.\n\nCada tienda guarda su mensaje con el resultado y los objetivos de la semana nueva. ¿Seguir?')) return;
+ if(typeof confirm==='function'&&!confirm('Se cierra la '+semE+' en '+r.porCerrar.join(', ')+'.\n\nCada tienda guarda su mensaje con el resultado y los objetivos de la semana nueva.'+(sinMv?'\n\nSIN Marcas Verdes, Selectivo y Club: el mensaje dirá que el dato llegará, sin cifras viejas.':'')+'\n\n¿Seguir?')) return;
  let n=0;
- for(const t of r.porCerrar){ if(await cerrarPlanTienda(t,{sinPreguntar:true,sinPintar:true})!==false) n++; }
+ for(const t of r.porCerrar){ if(await cerrarPlanTienda(t,{sinPreguntar:true,sinPintar:true,sinMv})!==false) n++; }
  await renderPlanSemanal();
  _estadoPlan(semE+' cerrada en '+n+' de '+r.porCerrar.length+' tiendas.',n===r.porCerrar.length?'ok':'aviso');
 }
