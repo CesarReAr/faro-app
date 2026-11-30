@@ -2632,10 +2632,10 @@ function renderEstadoDatos(){
    +((fidDatos||[]).length?linea(club.con===club.total,'Fichero de fidelización de '+club.mes+': <b>'+club.con+'/'+club.total+'</b> tiendas'):'')
    +(stores.some(s=>s.monthTotal)?(a=>linea(a.ok,a.texto))(_faroAvisoMes(stores)):'');
  const mesNuevo=_faroAvisoMesNuevo(hoy,hasta,hasta&&typeof _cmesLeer==='function'&&(_cmesLeer('cierres_'+hasta.slice(0,7))||[]).length>0);
- // 30/11/2026 (César): las tiendas cobran de Marcas Verdes; sin la carga del lunes, aviso fijo en rojo.
+ // 30/11/2026 (César): sin la carga del lunes de Marcas Verdes, aviso fijo en rojo.
  const esAdmin=typeof currentRol!=='undefined'&&currentRol==='admin';
  const mvAviso=e.hayDatos&&!e.kpisAlDia?'<div id="faroAvisoMv" style="margin-bottom:8px;padding:10px 14px;background:var(--red-bg);border-left:4px solid var(--red);border-radius:0 8px 8px 0;font-size:12px;color:#7f1d1d">'
-  +'<b>Marcas Verdes, Selectivo y Club sin actualizar'+(e.kpis?' desde el '+dia(e.kpis):'')+'.</b> Las tiendas cobran de Marcas Verdes: falta el KPIS del lunes con las cifras de la semana. '
+  +'<b>Marcas Verdes, Selectivo y Club sin actualizar'+(e.kpis?' desde el '+dia(e.kpis):'')+'.</b> Falta el KPIS del lunes con las cifras de la semana. '
   +(esAdmin?'Al subirlo, contesta «Sí, están actualizados esta semana» si el fichero trae las cifras nuevas.':'Pídeselo a quien sube el KPIS.')+'</div>':'';
  el.innerHTML=mvAviso+'<div style="background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);padding:9px 14px;font-size:12px;color:var(--ink-mid)">'
   +(mesNuevo?'<div style="margin-bottom:6px;padding:7px 10px;border-radius:6px;background:var(--blue-bg);color:#1e40af;font-weight:700">'+mesNuevo+'</div>':'')
@@ -13407,7 +13407,7 @@ const sinMes=tiendas.filter(t=>mesValido&&!t.mes).map(t=>t.id);
 // conSemanales: solo si el usuario confirma que Marcas Verdes, Selectivo, Club y Oportunidad
 // están actualizados; si no, se dejan vacíos y se conservan los anteriores.
 // Marcas Verdes en euros (mvCY) se guarda SIN IVA, como el fichero MMV con el que se compara
-// y del que cobran las tiendas su comisión. El KPIS la trae CON IVA del 21 %: se divide entre
+// y con el que se calcula el tramo. El KPIS la trae CON IVA del 21 %: se divide entre
 // IVA_MMV (1,21). Comprobado el 30/11/2026 con octubre de 2025: el KPIS de T13, T27 y T81 es
 // exactamente la venta sin IVA del MMV original × 1,21. Hasta el 30/11 se dividía entre 1,20.
 const IVA_MMV=1.21;
@@ -18985,7 +18985,7 @@ async function confirmUpload(){
   if(semanal!=='updated'&&typeof _faroEstadoDatos==='function'){
    const est=_faroEstadoDatos(historicalRowsCache,_cmHoyISO());
    if(est.hayDatos&&!est.kpisAlDia&&typeof confirm==='function'&&!confirm('Vas a guardar el KPIS SIN Marcas Verdes, Selectivo y Club.\n\n'
-    +'Llevan sin actualizar desde el '+(est.kpis?est.kpis.split('-').reverse().join('/'):'—')+' y las tiendas cobran de Marcas Verdes.\n\n'
+    +'Llevan sin actualizar desde el '+(est.kpis?est.kpis.split('-').reverse().join('/'):'—')+'.\n\n'
     +'Si el fichero ya trae las de esta semana, pulsa Cancelar y elige «Sí, están actualizados esta semana».\n\n¿Guardar igualmente sin ellas?')) return;
   }
   applied={..._kpisFaroAExtraccion(l,semanal==='updated'),weeklyStatus:semanal};
@@ -20285,7 +20285,7 @@ function _cierreSemanaPasos(e){
  const mvPend=e.kpisAlDia===false;
  const p1={clave:'datos',titulo:'Datos de la S'+_isoWeek(e.semEval),ok:!!sc.completa&&!mvPend,
   texto:(sc.completa?'Semana completa, de lunes a sábado.':(typeof _faroSemanaCompletaTexto==='function'?_faroSemanaCompletaTexto(sc):'Faltan días.'))
-   +(mvPend?' Marcas Verdes, Selectivo y Club aún no son de esta semana: falta el KPIS del lunes con «Sí». Las tiendas cobran de Marcas Verdes: no se cierra sin ellas salvo con «Cerrar sin Marcas Verdes».':'')};
+   +(mvPend?' Marcas Verdes, Selectivo y Club aún no son de esta semana: falta el KPIS del lunes con «Sí». No se cierra sin ellas salvo con «Cerrar sin Marcas Verdes».':'')};
  // 2. Resultados de Colorido y Tratamiento de la semana que se cierra
  const conRes=t=>['FAMILIA_03','FAMILIA_08'].every(c=>(e.resultados||[]).some(r=>r.tienda===t&&r.semana_inicio===e.semEval&&r.categoria===c&&r.resultado_eur!==null&&r.resultado_eur!==undefined));
  const sinRes=tiendas.filter(t=>!conRes(t));
