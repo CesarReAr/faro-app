@@ -136,7 +136,7 @@ César manda **siempre dos familias**: **03 Maquillaje Selectivo** y **08 Tratam
 
 ### Objetivos de esta semana, sacados del PDF del área
 
-El PDF `Objetivos_Selectivo_FARO_Semana_2026.pdf` trae las 10 tiendas y las dos familias: **155 uds y 3.822,50 €** en Maquillaje, **205 uds y 7.932,10 €** en Tratamiento, **total 11.754,60 €**, con la regla "semana equivalente 2025 +10%".
+El PDF `Objetivos_Selectivo_FARO_Semana_2026.pdf` trae las 10 tiendas y las dos familias, en unidades y en euros, y el total, con la regla "semana equivalente 2025 +10%".
 
 **FARO no lee PDF todavía.** Está convertido a CSV en `Downloads\Objetivos_Selectivo_S38_2026.csv` (copia en `pruebas\`), que es lo que carga la pantalla. Comprobado con 11 pruebas: 20 filas, 10 tiendas, las dos familias, importes y totales exactos del PDF.
 
