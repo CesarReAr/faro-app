@@ -6,6 +6,28 @@ quitado: lo que quedaba vivo está aquí.
 
 ---
 
+## 0. Funcional prioritario (01/12/2026)
+
+1. **Ajustar el PDF Rapport para tiendas.**
+2. **Ajustar el PDF Rapport para gerencia.**
+
+Hecho en local el 01/12/2026, sin publicar (falta que César lo vea con datos reales en la vista previa de impresión):
+A4 vertical en varias páginas legibles, en una pestaña limpia («Guardar como PDF»), con la cabecera de las tablas
+repetida y «Página X de Y». Rapport FARO (área): botón nuevo «Descargar PDF» con palancas del Q4, evolución de
+6 semanas, objetivos y FOCO, detalle por tienda y el resto del rapport. Reunión del martes: gerencia añade mes y
+previsión por tienda, palancas ampliadas, evolución y conclusiones y acciones; tiendas solo pasa a A4. El rapport
+individual de cada tienda no cambia. Ofertas fuera de Club: sin dato en FARO. Prueba: `test_a4_informes`.
+
+3. **Cierre del mes en A4, como la reunión del martes** (01/12/2026, en local, sin publicar). Informes → Cierre de
+   mes → «PDF gerencia» y «PDF tiendas» del mes elegido. Gerencia: cifras y palancas del mes, lectura (las frases del
+   cierre, ahora en `_cierreFrases`), tabla por tienda, semana a semana, palancas del Q4, FOCO de cada semana y si
+   funcionó, foco por división, lo que suma y resta, dónde se ha dejado venta, y conclusiones y acciones para el mes
+   que viene (con el objetivo del mes siguiente si está cargado). Tiendas: colectiva, nombra solo a las que van bien.
+   El cierre en pantalla y el de una página por tienda no cambian. El FOCO semanal solo se lee del coordinador que
+   entra en FARO (la tabla del plan es privada por usuario).
+
+---
+
 ## 1. Decisiones tomadas
 
 1. **Orden de las tiendas** (12/10/2026): peor primero, fijo. Fichas de Mi Área por % de ventas

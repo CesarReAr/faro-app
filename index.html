@@ -463,7 +463,8 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
     <div class="mstrip" id="rapportSummaryCards"></div>
 
     <div class="st" style="display:flex;align-items:center;gap:10px">Resumen ejecutivo <span id="rapportExecutiveNota" style="font-weight:400;font-size:11px;color:var(--ink-soft)"></span>
-     <button class="btn" id="rapportCopiarBtn" onclick="rapportCopiarResumen()" style="margin-left:auto">Copiar</button></div>
+     <button class="btn" id="rapportCopiarBtn" onclick="rapportCopiarResumen()" style="margin-left:auto">Copiar</button>
+     <button class="btn" id="rapportPdfBtn" onclick="rapportPdf()">Descargar PDF</button></div>
     <div class="mout" id="rapportExecutive" style="white-space:pre-line"></div>
 
     <div id="rapportSemanalWrap">
@@ -507,6 +508,9 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
      <span id="cierreTiendaWrap"></span>
      <button class="btn btn-p" style="font-size:12px;padding:7px 12px" onclick="renderCierreMes()">Generar cierre</button>
      <button class="btn btn-g" id="cierreImprimir" style="font-size:12px;padding:7px 12px;display:none" onclick="imprimirCierreMes()">Imprimir / guardar PDF</button>
+     <span style="flex:1"></span>
+     <button class="btn btn-g" style="font-size:12px;padding:7px 12px" onclick="cierrePdf('gerencia')" title="Cierre del mes en A4, versión gerencia">PDF gerencia</button>
+     <button class="btn btn-g" style="font-size:12px;padding:7px 12px" onclick="cierrePdf('tiendas')" title="Cierre del mes en A4, versión para las tiendas">PDF tiendas</button>
     </div>
     <div id="cierreSalida"></div>
    </div>
@@ -9312,13 +9316,38 @@ function _reunionHtmlGerencia(d){
   +'<div style="font-size:10px;color:var(--ink-faint);margin-top:6px">«Va bien» = crece en venta, cumple su objetivo y los tickets no crecen '+REUNION_MARGEN_TICKETS+' puntos o más por encima de la venta. Bajar en tickets subiendo en venta no penaliza: crece la conversión o el ticket medio. Club, Marcas Verdes y Selectivo: acumulado del mes.</div>';
 }
 
+// 26/11/2026 (César): los dos avisos de Mi Área que le sirven a todas, pero sin
+// nombres (el mensaje colectivo no señala a las que no llegan): cuántas tiendas
+// están por debajo del año pasado y cuánto restan entre todas, y cuántas tienen la
+// conversión por debajo del 50 %. Mismas reglas que Mi Área: comparable con
+// festivo, y conversión solo con contador y gente contada. Pura: devuelve <li>.
+function _reunionRestanYConversion(tiendas){
+ const out=[];
+ const num=v=>(v!==null&&v!==undefined&&Number.isFinite(Number(v)))?Number(v):null;
+ const dif=x=>{ const a=num(_cmp(x.w,'sales')), b=num(_cmp(x.w,'salesLY')); return (a!==null&&b!==null)?a-b:null; };
+ const conW=(tiendas||[]).filter(x=>x&&x.w);
+ const restan=conW.filter(x=>dif(x)!==null&&dif(x)<0);
+ if(restan.length){
+  const suma=Math.abs(restan.reduce((a,x)=>a+dif(x),0));
+  const comparable=restan.some(x=>(x.w.diasNoComp||[]).length);
+  out.push('<li><b>Venta</b> · '+restan.length+(restan.length===1?' tienda está':' tiendas están')+' por debajo del año pasado'+(comparable?' en días comparables':'')
+   +': entre todas, '+_eur0(suma)+' menos. Es la venta que tenemos que recuperar entre todos.</li>');
+ }
+ const sinContador=x=>(typeof TREND_NO_APLICA!=='undefined'&&(TREND_NO_APLICA[x.s.id]||[]).includes('conversion'));
+ const conv=conW.filter(x=>num(x.w.conversion)!==null&&num(x.w.conversion)>0&&num(x.w.entradas)!==null&&num(x.w.entradas)>0&&!sinContador(x));
+ const flojas=conv.filter(x=>num(x.w.conversion)<50);
+ if(flojas.length) out.push('<li><b>Conversión</b> · en '+flojas.length+(flojas.length===1?' tienda está':' tiendas está')+' por debajo del 50 %: entra gente que sale sin comprar. '
+  +PLAN_ACCION_POR_KPI.conversion+'.</li>');
+ return out;
+}
+
 // Versión para las tiendas: lo que va bien con nombre; lo que falta, sin nombres.
 function _reunionHtmlTiendas(d){
  const bien=d.tiendas.filter(x=>x.ver.clave==='bien').sort((a,b)=>b.w.vsEur-a.w.vsEur);
  const conVs=d.tiendas.filter(x=>x.w&&_finite(x.w.vsEur));
  const crecen=conVs.filter(x=>x.w.vsEur>0).length;
  const masClientes=conVs.filter(x=>_finite(x.w.vsTick)&&x.w.vsTick>0).length;
- const recorrido=[];
+ const recorrido=_reunionRestanYConversion(d.tiendas);
  const nAov=d.tiendas.filter(x=>x.ver.clave==='aov').length, nTick=d.tiendas.filter(x=>x.ver.clave==='tickets').length, nObj=d.tiendas.filter(x=>x.ver.clave==='objetivo').length;
  if(nAov) recorrido.push('<li><b>Ticket medio</b> · '+nAov+(nAov===1?' tienda vende':' tiendas venden')+' menos por cliente: entra gente, pero se lleva menos. Segundo producto y recomendar el formato o la gama superior.</li>');
  if(nTick) recorrido.push('<li><b>Clientes</b> · '+nTick+(nTick===1?' tienda pierde':' tiendas pierden')+' tickets y venta. Atender a cada cliente que entra y que nadie salga sin una propuesta.</li>');
@@ -9361,15 +9390,555 @@ async function reunionPng(){
   a.click();
  }catch(e){ _faroLog('warn','reunionPng',e); el.insertAdjacentHTML('afterbegin','<div class="no-print" style="font-size:11px;color:var(--red);margin-bottom:6px">'+gsEsc(e.message||String(e))+'</div>'); }
 }
-// PDF: la impresión del navegador solo con la reunión («Guardar como PDF»).
-function reunionPdf(){
- const b=document.getElementById('reunionBloque');
- if(b) b.open=true;
- document.body.classList.add('imprimiendo-reunion');
- const quitar=()=>{ document.body.classList.remove('imprimiendo-reunion'); window.removeEventListener('afterprint',quitar); };
- window.addEventListener('afterprint',quitar);
- window.print();
- setTimeout(quitar,1500);
+// ─── INFORMES EN A4 (PDF de área, gerencia y tiendas) ───────
+// 01/12/2026 (César): el PDF del rapport de área y el de la reunión del martes
+// salen en A4 vertical, en varias páginas legibles, en una pestaña limpia que
+// abre el diálogo de imprimir («Guardar como PDF»). Lo que se ve en pantalla en
+// Informes no cambia. El de área y el de gerencia son más completos: palancas
+// del Q4, evolución de 6 semanas, objetivos y FOCO, detalle por tienda, mes y
+// previsión por tienda y conclusiones. La versión tiendas no añade contenido (es
+// el mensaje colectivo). El rapport individual de cada tienda no se toca.
+// Ofertas fuera de Club: FARO no tiene ese dato; se dice así, sin inventarlo.
+const A4_SEMANAS=6;
+
+// La pestaña se abre antes de esperar a los datos: si no, el navegador la bloquea.
+function _a4Ventana(titulo){
+ const w=window.open('','_blank');
+ if(!w){ alert('El navegador ha bloqueado la ventana: permite ventanas emergentes para FARO.'); return null; }
+ w.document.open();
+ w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+gsEsc(titulo)+'</title></head><body style="font-family:system-ui,sans-serif;padding:24px;color:#475569">Preparando '+gsEsc(titulo)+'…</body></html>');
+ w.document.close();
+ return w;
+}
+function _a4Css(titulo){
+ const t=String(titulo||'FARO').replace(/["\\]/g,' ');
+ return '@page{size:A4 portrait;margin:12mm 11mm 15mm;'
+  +'@bottom-left{content:"FARO · '+t+'";font:8pt system-ui,sans-serif;color:#64748b}'
+  +'@bottom-right{content:"Página " counter(page) " de " counter(pages);font:8pt system-ui,sans-serif;color:#64748b}}'
+  +'html,body{background:#fff!important}body{margin:0;font-size:10pt;color:#0f172a;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+  +'main.a4{max-width:190mm;margin:0 auto;padding:14px 10px 30px}'
+  +'.a4-barra{position:sticky;top:0;z-index:2;text-align:right;padding:8px 12px;background:#fff;border-bottom:1px solid #e2e8f0}'
+  +'.a4-barra button{padding:7px 12px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;cursor:pointer;font:inherit}'
+  +'@media print{.a4-barra{display:none}main.a4{max-width:none;padding:0}}'
+  +'.a4-sec{margin-top:14px}.a4-sec>h2,.a4 .st{font-size:11.5pt;font-weight:800;margin:14px 0 6px;padding-bottom:3px;border-bottom:2px solid #0f172a;break-after:avoid;page-break-after:avoid}'
+  +'.a4-salto{break-before:page;page-break-before:always}'
+  +'.a4 table{width:100%;border-collapse:collapse;font-size:8.5pt}.a4 thead{display:table-header-group}'
+  +'.a4 tr,.a4 li,.a4 .reu-kpi,.a4 .alert,.a4-ficha,.a4 .ritem{break-inside:avoid;page-break-inside:avoid}'
+  +'.a4 th{font-size:7.5pt;text-transform:uppercase;color:#475569;text-align:left;padding:4px;border-bottom:2px solid #cbd5e1;white-space:nowrap}'
+  +'.a4 td{padding:3px 4px;border-bottom:1px solid #e2e8f0;vertical-align:top}'
+  +'.a4 td.n,.a4 th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}'
+  +'.a4 tr.a4-total td{font-weight:800;border-top:2px solid #cbd5e1}'
+  +'.a4 .reu-kpis{grid-template-columns:repeat(6,1fr)!important;gap:5px}.a4 .reu-kpi{padding:5px 6px}.a4 .reu-kpi .v{font-size:12.5pt}.a4 .reu-kpi .s{font-size:8pt}'
+  +'.a4 .reu-tabla{font-size:8pt}.a4 .dtable{overflow:visible!important}.a4 div[style*="overflow-x"]{overflow:visible!important}'
+  +'.a4 .mout{white-space:pre-line;font-size:9.5pt;line-height:1.5}'
+  +'.a4-fichas{display:grid;grid-template-columns:1fr 1fr;gap:8px}.a4-ficha{border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;font-size:8.5pt}'
+  +'.a4-ficha h3{margin:0 0 4px;font-size:9.5pt}.a4-ficha table{font-size:8pt}.a4-ficha .a4-nota{margin-top:4px}'
+  +'.a4-nota{font-size:8pt;color:#64748b;margin:4px 0}'
+  +'.a4 .p{color:#15803d;font-weight:700;white-space:nowrap}.a4 .m{color:#b91c1c;font-weight:700;white-space:nowrap}.a4 .s0{color:#94a3b8}'
+  +'.a4-texto{font-size:9.5pt;line-height:1.55}.a4-texto h3{font-size:10pt;margin:8px 0 2px}.a4-texto ul{margin:2px 0 6px 18px;padding:0}';
+}
+// Escribe el informe en la pestaña con los estilos de FARO y los del A4 encima.
+function _a4Escribir(w,titulo,cuerpo){
+ if(!w||w.closed) return;
+ const css=[...document.querySelectorAll('head style')].map(s=>s.textContent).join('\n');
+ w.document.open();
+ w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+gsEsc(titulo)+'</title>'
+  +'<style>'+css+'</style><style>'+_a4Css(titulo)+'</style></head><body>'
+  +'<div class="a4-barra"><button onclick="window.print()">Imprimir o guardar en PDF</button></div>'
+  +'<main class="a4">'+cuerpo+'</main>'
+  +'<script>setTimeout(function(){window.print()},400)<\/script></body></html>');
+ w.document.close();
+}
+function _a4Error(w,e){
+ if(!w||w.closed) return;
+ w.document.open();
+ w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>FARO</title></head><body style="font-family:system-ui,sans-serif;padding:24px;color:#b91c1c">No se ha podido preparar el informe: '+gsEsc(e&&e.message||String(e))+'</body></html>');
+ w.document.close();
+}
+function _a4Sec(titulo,html,salto){ return '<section class="a4-sec'+(salto?' a4-salto':'')+'"><h2>'+gsEsc(titulo)+'</h2>'+html+'</section>'; }
+function _a4Pct(v){ return (v===null||v===undefined||!Number.isFinite(Number(v)))?'<span class="s0">—</span>':'<span class="'+(Number(v)>=0?'p':'m')+'">'+fmt(v)+'</span>'; }
+function _a4Puntos(v){ return (v===null||v===undefined||!Number.isFinite(Number(v)))?'<span class="s0">—</span>':'<span class="'+(Number(v)>=0?'p':'m')+'">'+(Number(v)>0?'+':'')+_cierreTexto(v,1)+' pt</span>'; }
+function _a4Num(v,dec,suf){ return (v===null||v===undefined||!Number.isFinite(Number(v)))?'—':_cierreTexto(v,dec)+(suf||''); }
+function _a4Nombre(id){ const s=stores.find(t=>t.id===id); return '<b>'+gsEsc(id)+'</b>'+(s&&s.name&&s.name!==id?' <span style="color:#64748b">'+gsEsc(s.name)+'</span>':''); }
+function _a4UltimoDiaMes(mes,ids){ return (historicalRowsCache||[]).filter(r=>r&&String(r.fecha||'').slice(0,7)===mes&&ids.includes(r.tienda)).map(r=>r.fecha).sort().at(-1)||null; }
+
+// Las últimas n semanas cerradas hasta la que empieza en iniUltima (incluida):
+// área y tiendas con la consolidación general. Solo semanas con algún dato.
+function _a4Evolucion(iniUltima,ids,n){
+ const out=[];
+ for(let i=(n||A4_SEMANAS)-1;i>=0;i--){
+  const ini=_planRestaDias(iniUltima,7*i);
+  const sem=_gerSemanaDatos(ini,ids);
+  const area=_dirAgregar(sem);
+  if(!area.conDato) continue;
+  out.push({ini,area,tiendas:new Map(sem.map(t=>[t.id,{d:t.d,ks:t.d?_dirAgregar([t]):null}]))});
+ }
+ return out;
+}
+// etiqueta(s): celda de la semana (por defecto «S48 23/11–29/11»; el cierre del
+// mes pasa la suya, con la semana cortada en el principio y el fin del mes).
+function _a4EvolucionHtml(ev,ids,etiqueta){
+ if(!ev.length) return '<p class="a4-nota">Sin semanas con datos.</p>';
+ const k=(x,c)=>x&&x[c]?x[c]:{};
+ const et=etiqueta||(s=>'<b>S'+_isoWeek(s.ini)+'</b> <span style="color:#64748b">'+_weekKeyLabel(s.ini,getWeekBounds(s.ini).end).replace(/^S\d+ · /,'')+'</span>');
+ const filasArea=ev.map(s=>{ const a=s.area;
+  return '<tr><td>'+et(s)+'</td>'
+   +'<td class="n">'+_eur0(k(a,'ventas').cy)+'</td><td class="n">'+_a4Pct(k(a,'ventas').pct)+'</td>'
+   +'<td class="n">'+(k(a,'tickets').cy!=null?_milesES(k(a,'tickets').cy):'—')+'</td><td class="n">'+_a4Pct(k(a,'tickets').pct)+'</td>'
+   +'<td class="n">'+_a4Num(k(a,'aov').cy,2,' €')+'</td><td class="n">'+_a4Pct(k(a,'aov').pct)+'</td>'
+   +'<td class="n">'+_a4Num(k(a,'upt').cy,2)+'</td><td class="n">'+_a4Pct(k(a,'upt').pct)+'</td>'
+   +'<td class="n">'+_a4Num(k(a,'conversion').cy,1,' %')+'</td><td class="n">'+_a4Puntos(k(a,'conversion').puntos)+'</td></tr>'; }).join('');
+ const cab=ev.map(s=>'<th class="n">S'+_isoWeek(s.ini)+'</th>').join('');
+ const filasTienda=ids.map(id=>'<tr><td>'+_a4Nombre(id)+'</td>'+ev.map(s=>{ const t=s.tiendas.get(id); return '<td class="n">'+_a4Pct(t&&t.ks?t.ks.ventas.pct:null)+'</td>'; }).join('')+'</tr>').join('');
+ return '<table><thead><tr><th>Semana</th><th class="n">Venta</th><th class="n">vs LY</th><th class="n">Tickets</th><th class="n">vs LY</th><th class="n">T. medio</th><th class="n">vs LY</th><th class="n">UPT</th><th class="n">vs LY</th><th class="n">Conversión</th><th class="n">vs LY</th></tr></thead><tbody>'+filasArea+'</tbody></table>'
+  +'<p class="a4-nota">Venta y tickets: total real de la semana; el % frente al año pasado, solo con los días comparables. Conversión: solo días con contador.</p>'
+  +'<h3 style="font-size:10pt;margin:10px 0 4px">Venta frente al año pasado por tienda</h3>'
+  +'<table><thead><tr><th>Tienda</th>'+cab+'</tr></thead><tbody>'+filasTienda+'</tbody></table>';
+}
+
+// Palancas del Q4 del área. Ofertas fuera de Club: sin dato en FARO.
+function _a4PalancasQ4Html(d,semArea,semTiendas){
+ const ids=d.tiendas.map(x=>x.s.id);
+ const ks=id=>{ const t=semTiendas&&semTiendas.get(id); return t&&t.ks?t.ks:null; };
+ const lista=(xs,f)=>xs.length?xs.map(id=>gsEsc(id)+' ('+f(id)+')').join(', '):'ninguna';
+ const tk=semArea&&semArea.tickets?semArea.tickets.pct:null;
+ const tkOk=ids.filter(id=>ks(id)&&ks(id).tickets.pct!==null&&ks(id).tickets.pct>=0);
+ const tkMal=ids.filter(id=>ks(id)&&ks(id).tickets.pct!==null&&ks(id).tickets.pct<0);
+ const club=_reunionPalanca(d.tiendas,'club');
+ const clubDe=id=>{ const x=d.tiendas.find(t=>t.s.id===id); return x&&x.m&&_finite(x.m.club)?Number(x.m.club):null; };
+ const clubBajo=ids.filter(id=>clubDe(id)!==null&&clubDe(id)<60);
+ const t30=ids.includes('T30')?clubDe('T30'):undefined;
+ const upt=semArea&&semArea.upt?semArea.upt:{};
+ const uptMal=ids.filter(id=>ks(id)&&ks(id).upt.pct!==null&&ks(id).upt.pct<0);
+ const aov=semArea&&semArea.aov?semArea.aov:{};
+ const ov=_reunionObjetivoArea(d.tiendas,'venta');
+ const fila=(foco,dato,detalle)=>'<tr><td><b>'+foco+'</b></td><td>'+dato+'</td><td style="font-size:8pt">'+detalle+'</td></tr>';
+ return '<table><thead><tr><th>Foco del Q4</th><th>Dato del área</th><th>Tiendas</th></tr></thead><tbody>'
+  +fila('1. Clientes: tickets +0 %','Semana: '+_a4Pct(tk),tkOk.length+' de '+ids.length+' en +0 % o más. Por debajo: '+lista(tkMal,id=>fmt(ks(id).tickets.pct)))
+  +fila('2. Club: 60 % de venta identificada','Mes: '+(club!==null?_cierreTexto(club,1)+' %':'—')+(t30!==undefined?'<br>T30 (prioridad): '+(t30!==null?_cierreTexto(t30,1)+' %':'—'):''),
+   'Por debajo del 60 %: '+lista(clubBajo,id=>_cierreTexto(clubDe(id),1)+' %'))
+  +fila('3. Unidades por ticket y segundo producto','Semana: '+_a4Num(upt.cy,2)+' · '+_a4Pct(upt.pct),'Por debajo del año pasado: '+lista(uptMal,id=>fmt(ks(id).upt.pct)))
+  +fila('4. Ticket medio y objetivo propio','Semana: '+_a4Num(aov.cy,2,' €')+' · '+_a4Pct(aov.pct),ov.de?ov.cumplen+' de '+ov.de+' cumplen su objetivo de venta de la semana.':'Sin cierre de la semana.')
+  +fila('5. Ofertas fuera de Club','Sin dato en FARO','—')
+  +'</tbody></table>';
+}
+
+// Objetivos de la semana cerrada y FOCO de cada tienda.
+function _a4ObjetivosFocoHtml(d){
+ const pctO=o=>o&&_finite(o.cumplimiento_pct)?'<span class="'+(o.cumplimiento_pct>=100?'p':'m')+'">'+Math.round(o.cumplimiento_pct)+' %</span>':'<span class="s0">—</span>';
+ const filas=[...d.tiendas].sort((a,b)=>a.s.id.localeCompare(b.s.id)).map(x=>{
+  const v=x.venta, fe=_reunionFocoEstado[(x.evaluacion&&x.evaluacion.estado)||'SIN_DATOS']||_reunionFocoEstado.SIN_DATOS;
+  const ahora=x.focoNuevoDeTienda?gsEsc(x.focoNuevo):'<b class="m">NO ENVIADO</b>'+(x.focoNuevo?'<br><span style="color:#64748b">Propuesta de FARO: '+gsEsc(x.focoNuevo)+'</span>':'');
+  return '<tr><td>'+_a4Nombre(x.s.id)+'</td>'
+   +'<td class="n">'+(v&&_finite(v.objetivo)?_eur0(v.real)+' de '+_eur0(v.objetivo):'—')+'</td><td class="n">'+pctO(v)+'</td>'
+   +'<td class="n">'+pctO(x.f03)+'</td><td class="n">'+pctO(x.f08)+'</td>'
+   +'<td>'+(x.focoAnterior?gsEsc(x.focoAnterior)+' · <span class="badge '+fe[0]+'">'+fe[1]+'</span>':'<span class="s0">sin foco</span>')+'</td>'
+   +'<td>'+ahora+'</td></tr>';
+ }).join('');
+ return '<table><thead><tr><th>Tienda</th><th class="n">Venta / objetivo</th><th class="n">Cumpl.</th><th class="n">03</th><th class="n">08</th><th>FOCO S'+_isoWeek(d.semCerrada.start)+' · resultado</th><th>FOCO de esta semana</th></tr></thead><tbody>'+filas+'</tbody></table>';
+}
+
+// Una ficha corta por tienda: semana cerrada y mes, y dónde se deja venta.
+function _a4FichasHtml(ids,semTiendas,mesDatos){
+ const fila=(l,s,sp,m,mp)=>'<tr><td>'+l+'</td><td class="n">'+s+'</td><td class="n">'+sp+'</td><td class="n">'+m+'</td><td class="n">'+mp+'</td></tr>';
+ return '<div class="a4-fichas">'+ids.map(id=>{
+  const t=semTiendas&&semTiendas.get(id)||{}, s=t.ks, md=(mesDatos.find(z=>z.id===id)||{}).d||null;
+  const m=md?_dirAgregar([{id,d:md}]):null;
+  const g=(x,c)=>x&&x[c]?x[c]:{};
+  const perdida=(s||m)?psVentaPerdida(_gerKpisPerdida({ks:s,dSem:t.d||null,dMes:md})).slice(0,2).map(l=>gsEsc(String(l).replace(/^·\s*/,''))):[];
+  return '<div class="a4-ficha"><h3>'+_a4Nombre(id)+'</h3><table><thead><tr><th></th><th class="n">Semana</th><th class="n">vs LY</th><th class="n">Mes</th><th class="n">vs LY</th></tr></thead><tbody>'
+   +fila('Venta',_eur0(g(s,'ventas').cy),_a4Pct(g(s,'ventas').pct),_eur0(g(m,'ventas').cy),_a4Pct(g(m,'ventas').pct))
+   +fila('Tickets',g(s,'tickets').cy!=null?_milesES(g(s,'tickets').cy):'—',_a4Pct(g(s,'tickets').pct),g(m,'tickets').cy!=null?_milesES(g(m,'tickets').cy):'—',_a4Pct(g(m,'tickets').pct))
+   +fila('T. medio',_a4Num(g(s,'aov').cy,2,' €'),_a4Pct(g(s,'aov').pct),_a4Num(g(m,'aov').cy,2,' €'),_a4Pct(g(m,'aov').pct))
+   +fila('UPT',_a4Num(g(s,'upt').cy,2),_a4Pct(g(s,'upt').pct),_a4Num(g(m,'upt').cy,2),_a4Pct(g(m,'upt').pct))
+   +fila('Conversión',_a4Num(g(s,'conversion').cy,1,' %'),_a4Puntos(g(s,'conversion').puntos),_a4Num(g(m,'conversion').cy,1,' %'),_a4Puntos(g(m,'conversion').puntos))
+   +fila('Club','','',md&&_historyValid(md.club)?_cierreTexto(md.club,1)+' %':'—','obj. 60 %')
+   +'</tbody></table>'
+   +(perdida.length?'<div class="a4-nota"><b>Dónde se deja venta:</b> '+perdida.join(' · ')+'</div>':'')
+   +'</div>';
+ }).join('')+'</div>';
+}
+
+// Mes y previsión por tienda. objMes: Map tienda -> objetivo del mes. Pura.
+function _a4PrevisionFilas(ids,mesDatos,objMes,dias){
+ return ids.map(id=>{
+  const o=objMes&&objMes.get(id), md=((mesDatos||[]).find(z=>z.id===id)||{}).d||null;
+  const meta=o&&Number(o.valor_objetivo)>0?Number(o.valor_objetivo):null;
+  const real=md&&_historyValid(md.sales)?Number(md.sales):null;
+  const proy=(o&&md)?_proyTienda(md,o):null;
+  const falta=(meta!==null&&real!==null)?Math.max(0,meta-real):null;
+  return {id,meta,real,cumpl:(meta!==null&&real!==null)?real/meta*100:null,proy,falta,
+   porDia:(falta!==null&&falta>0&&dias>0)?falta/dias:null};
+ });
+}
+function _a4PrevisionTotal(filas,dias){
+ const con=filas.filter(f=>f.meta!==null&&f.real!==null);
+ if(!con.length) return null;
+ const meta=con.reduce((a,f)=>a+f.meta,0), real=con.reduce((a,f)=>a+f.real,0);
+ const proy=con.every(f=>f.proy!==null)?con.reduce((a,f)=>a+f.proy,0):null;
+ const falta=Math.max(0,meta-real);
+ return {meta,real,cumpl:real/meta*100,proy,falta,porDia:(falta>0&&dias>0)?falta/dias:null,dias};
+}
+function _a4PrevisionHtml(filas,total,dias){
+ const pctC=v=>v===null?'<span class="s0">—</span>':'<span class="'+(v>=100?'p':'m')+'">'+_cierreTexto(v,1)+' %</span>';
+ const tr=(nombre,f,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><td>'+nombre+'</td><td class="n">'+_eur0(f.meta)+'</td><td class="n">'+_eur0(f.real)+'</td><td class="n">'+pctC(f.cumpl)+'</td>'
+  +'<td class="n">'+(f.proy!==null?_eur0(f.proy):'—')+'</td><td class="n">'+(f.falta===null?'—':f.falta>0?_eur0(f.falta):'<span class="p">conseguido</span>')+'</td><td class="n">'+(f.porDia!==null?_eur0(f.porDia):'—')+'</td></tr>';
+ const conObj=filas.filter(f=>f.meta!==null);
+ if(!conObj.length) return '<p class="a4-nota">Sin objetivo de venta del mes (Plan Semanal o Ficheros → Objetivos de venta del mes).</p>';
+ return '<table><thead><tr><th>Tienda</th><th class="n">Objetivo</th><th class="n">Llevan</th><th class="n">Cumpl.</th><th class="n">Previsión cierre</th><th class="n">Falta</th><th class="n">Por día abierto</th></tr></thead><tbody>'
+  +filas.map(f=>tr(_a4Nombre(f.id),f)).join('')+(total?tr('Área',total,'a4-total'):'')+'</tbody></table>'
+  +'<p class="a4-nota">Previsión: venta del mes del año pasado × ritmo actual frente al año pasado. Quedan '+dias+' día'+(dias===1?'':'s')+' abierto'+(dias===1?'':'s')+' (lunes a sábado).</p>';
+}
+
+// Palancas por tienda (gerencia): mes, 03 y 08 de la semana cerrada y UPT de la semana.
+function _a4PalancasTiendaHtml(d,mesDatos,semTiendas){
+ const pctO=o=>o&&_finite(o.cumplimiento_pct)?'<span class="'+(o.cumplimiento_pct>=100?'p':'m')+'">'+Math.round(o.cumplimiento_pct)+' %</span>':'<span class="s0">—</span>';
+ const filas=[...d.tiendas].sort((a,b)=>a.s.id.localeCompare(b.s.id)).map(x=>{
+  const md=((mesDatos||[]).find(z=>z.id===x.s.id)||{}).d||{}, t=semTiendas&&semTiendas.get(x.s.id), ks=t&&t.ks;
+  return '<tr><td>'+_a4Nombre(x.s.id)+'</td><td class="n">'+_a4Pct(md.sel)+'</td><td class="n">'+pctO(x.f03)+'</td><td class="n">'+pctO(x.f08)+'</td>'
+   +'<td class="n">'+_a4Pct(md.mv)+'</td><td class="n">'+(_historyValid(md.club)?_cierreTexto(md.club,1)+' %':'—')+'</td><td class="n">'+_a4Pct(md.ocas)+'</td>'
+   +'<td class="n">'+(ks?_a4Num(ks.upt.cy,2)+' · '+_a4Pct(ks.upt.pct):'—')+'</td></tr>';
+ }).join('');
+ return '<table><thead><tr><th>Tienda</th><th class="n">Selectivo</th><th class="n">03 obj.</th><th class="n">08 obj.</th><th class="n">Marcas Verdes</th><th class="n">Club</th><th class="n">M. Oportunidad</th><th class="n">UPT semana</th></tr></thead><tbody>'+filas+'</tbody></table>'
+  +'<p class="a4-nota">Selectivo, Marcas Verdes y Marcas de Oportunidad: acumulado del mes frente al año pasado. Club: % de venta con cliente identificado (objetivo 60 %). 03 y 08: cumplimiento del objetivo de la semana cerrada.</p>';
+}
+
+// Conclusiones y acciones de gerencia. Pura: devuelve texto plano.
+// c = {semana:{ventas,tickets,aov,upt} (de _dirAgregar), tiendas:[{id,ventaPct,ticketsPct,cumplObj}],
+//      club, conT30, prevision:{meta,real,proy,falta,porDia,dias}|null}
+// Cierre del mes: periodo 'mes' (las cifras de «semana» son las del mes),
+// mesCerrado (el objetivo ya no tiene días por delante) y objetivoSiguiente {mesTxt, meta}.
+function _a4Conclusiones(c){
+ const bien=[], falta=[], acciones=[];
+ const s=c&&c.semana||{}, ok=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v));
+ const esMes=!!(c&&c.periodo==='mes'), del=esMes?'del mes':'de la semana';
+ const v=s.ventas||{}, t=s.tickets||{}, a=s.aov||{}, u=s.upt||{};
+ if(ok(v.cy)) (ok(v.pct)&&v.pct<0?falta:bien).push('Venta '+del+': '+_eur0(v.cy)+(ok(v.pct)?', '+fmt(v.pct)+' frente al año pasado':'')+'.');
+ if(ok(t.pct)) (t.pct<0?falta:bien).push('Tickets: '+(ok(t.cy)?_milesES(t.cy)+', ':'')+fmt(t.pct)+(t.pct<0?': es el indicador que falla en la empresa.':': entran más clientes que el año pasado.'));
+ if(ok(a.pct)) (a.pct<0?falta:bien).push('Ticket medio: '+(ok(a.cy)?_cierreTexto(a.cy,2)+' €, ':'')+fmt(a.pct)+'.');
+ if(ok(u.pct)) (u.pct<0?falta:bien).push('Unidades por ticket: '+(ok(u.cy)?_cierreTexto(u.cy,2)+', ':'')+fmt(u.pct)+'.');
+ const ts=(c&&c.tiendas)||[];
+ const crecen=ts.filter(x=>ok(x.ventaPct)&&x.ventaPct>0).sort((x,y)=>y.ventaPct-x.ventaPct);
+ if(crecen.length) bien.push('Crecen en venta '+crecen.length+' de '+ts.length+' tiendas: '+crecen.map(x=>x.id+' ('+fmt(x.ventaPct)+')').join(', ')+'.');
+ const conObj=ts.filter(x=>ok(x.cumplObj)), cumplen=conObj.filter(x=>x.cumplObj>=100), noLlegan=conObj.filter(x=>x.cumplObj<100).sort((x,y)=>x.cumplObj-y.cumplObj);
+ if(cumplen.length) bien.push('Cumplen su objetivo de venta '+del+' '+cumplen.length+' de '+conObj.length+': '+cumplen.map(x=>x.id).join(', ')+'.');
+ if(noLlegan.length) falta.push('No llegan a su objetivo de venta: '+noLlegan.map(x=>x.id+' ('+Math.round(x.cumplObj)+' %)').join(', ')+'.');
+ const pierden=ts.filter(x=>ok(x.ticketsPct)&&x.ticketsPct<0).sort((x,y)=>x.ticketsPct-y.ticketsPct);
+ if(pierden.length) falta.push('Pierden clientes: '+pierden.map(x=>x.id+' ('+fmt(x.ticketsPct)+')').join(', ')+'.');
+ if(ok(c&&c.club)) (c.club<60?falta:bien).push('Club: '+_cierreTexto(c.club,1)+' % de la venta con cliente identificado; el objetivo es el 60 %.');
+ const p=c&&c.prevision;
+ if(p&&ok(p.meta)&&p.meta>0){
+  if(p.real>=p.meta) bien.push('Objetivo del mes conseguido: '+_eur0(p.real)+' de '+_eur0(p.meta)+'.');
+  else if(c.mesCerrado) falta.push('Objetivo del mes: '+_eur0(p.real)+' de '+_eur0(p.meta)+' ('+_cierreTexto(p.real/p.meta*100,1)+' %): se quedó a '+_eur0(p.meta-p.real)+'.');
+  else falta.push('Mes: '+_eur0(p.real)+' de '+_eur0(p.meta)+' ('+_cierreTexto(p.real/p.meta*100,1)+' %). Faltan '+_eur0(p.falta)
+   +(ok(p.porDia)?': '+_eur0(p.porDia)+' por día abierto ('+p.dias+' día'+(p.dias===1?'':'s')+')':'')+'.'
+   +(ok(p.proy)?' Al ritmo actual cerraría en unos '+_eur0(p.proy)+' ('+Math.round(p.proy/p.meta*100)+' % del objetivo).':''));
+ }
+ if(ok(t.pct)&&t.pct<0||pierden.length) acciones.push('Clientes: atender a cada cliente que entra y que nadie salga sin una propuesta'+(pierden.length?', con seguimiento en '+pierden.map(x=>x.id).join(', '):'')+'.');
+ if(ok(c&&c.club)&&c.club<60) acciones.push('Club: alta en caja a cada cliente sin tarjeta y llamada a los socios dormidos'+(c.conT30?', empezando por T30':'')+'.');
+ const minus=x=>String(x||'').charAt(0).toLowerCase()+String(x||'').slice(1);
+ if(ok(u.pct)&&u.pct<0) acciones.push('Unidades por ticket: '+minus(PLAN_ACCION_POR_KPI.upt)+'.');
+ if(ok(a.pct)&&a.pct<0) acciones.push('Ticket medio: '+minus(PLAN_ACCION_POR_KPI.aov)+'.');
+ if(noLlegan.length) acciones.push('Objetivo: seguimiento diario con '+noLlegan.map(x=>x.id).join(', ')+' hasta recuperar el ritmo.');
+ const sig=c&&c.objetivoSiguiente;
+ if(sig&&ok(sig.meta)&&sig.meta>0) acciones.push('Objetivo de '+sig.mesTxt+': '+_eur0(sig.meta)+' para el área; arrancar el mes con el foco de cada tienda ya decidido.');
+ if(!acciones.length) acciones.push(esMes?'Mantener el FOCO de cada tienda y revisarlo en la primera reunión del mes.':'Mantener el FOCO de cada tienda y revisarlo en la reunión del martes que viene.');
+ return {bien,falta,acciones};
+}
+function _a4ConclusionesHtml(r,periodo){
+ const ul=xs=>'<ul>'+xs.map(x=>'<li>'+gsEsc(x)+'</li>').join('')+'</ul>', mes=periodo==='mes';
+ return '<div class="a4-texto"><h3>Lo que ha ido bien</h3>'+(r.bien.length?ul(r.bien):'<p>'+(mes?'Este mes':'Esta semana')+' ningún indicador del área está por encima del año pasado.</p>')
+  +'<h3>Lo que falta</h3>'+(r.falta.length?ul(r.falta):'<p>Nada pendiente en los indicadores del área.</p>')
+  +'<h3>Qué hacemos '+(mes?'el mes que viene':'la semana que viene')+'</h3>'+ul(r.acciones)+'</div>';
+}
+
+// Todo lo que comparten el PDF de área y el de gerencia.
+function _a4Contexto(d){
+ const ids=d.tiendas.map(x=>x.s.id), ini=d.semCerrada.start, mes=_gerMasDias(ini,5).slice(0,7);
+ const ev=_a4Evolucion(ini,ids,A4_SEMANAS);
+ const ult=ev.length&&ev[ev.length-1].ini===ini?ev[ev.length-1]:null;
+ const mesDatos=_cierreMesDatos(mes,ids,stores.map(s=>s.id));
+ const dias=_proyDiasRestantes(_a4UltimoDiaMes(mes,ids)||latestHistoryDate,mes);
+ return {ids,ini,mes,ev,ult,semArea:ult?ult.area:null,semTiendas:ult?ult.tiendas:new Map(),mesDatos,dias,
+  mesTxt:String(_omNombreMes(mes)).toLowerCase()};
+}
+function _a4GerenciaHtml(d){
+ const x=_a4Contexto(d);
+ const objMes=(typeof omObjetivosDelMes==='function')?omObjetivosDelMes(x.mes):new Map();
+ const prev=_a4PrevisionFilas(x.ids,x.mesDatos,objMes,x.dias), total=_a4PrevisionTotal(prev,x.dias);
+ let anexo='';
+ try{ anexo=_gerAnexoHtml({ini:x.ini,mes:x.mes,semana:_gerSemanaDatos(x.ini,x.ids),mesDatos:x.mesDatos,sinPalancas:true}); }
+ catch(e){ _faroLog('warn','PDF gerencia · anexo',e); }
+ const concl=_a4Conclusiones({semana:x.semArea||{},club:_reunionPalanca(d.tiendas,'club'),conT30:x.ids.includes('T30'),prevision:total,
+  tiendas:d.tiendas.map(t=>{ const k=x.semTiendas.get(t.s.id); const ks=k&&k.ks;
+   return {id:t.s.id,ventaPct:ks?ks.ventas.pct:null,ticketsPct:ks?ks.tickets.pct:null,cumplObj:t.venta&&_finite(t.venta.cumplimiento_pct)?Number(t.venta.cumplimiento_pct):null}; })});
+ return _reunionHtmlGerencia(d)
+  +_a4Sec('Mes y previsión por tienda · '+x.mesTxt,_a4PrevisionHtml(prev,total,x.dias),true)
+  +_a4Sec('Palancas por tienda',_a4PalancasTiendaHtml(d,x.mesDatos,x.semTiendas))
+  +_a4Sec('Evolución de las últimas '+x.ev.length+' semanas',_a4EvolucionHtml(x.ev,x.ids))
+  +anexo
+  +_a4Sec('Conclusiones y acciones',_a4ConclusionesHtml(concl));
+}
+// Bloque del Rapport FARO tal como está en pantalla (periodo elegido allí).
+function _a4BloqueRapport(id,titulo){
+ const el=document.getElementById(id);
+ if(!el||!el.innerHTML.trim()) return '';
+ return _a4Sec(titulo,'<div class="'+gsEsc(el.className)+'">'+el.innerHTML+'</div>');
+}
+function _a4AreaHtml(d){
+ const x=_a4Contexto(d), sem=d.semCerrada;
+ const hasta=latestHistoryDate?latestHistoryDate.split('-').reverse().join('/'):'';
+ const rc=document.getElementById('rapportContent'), hayRapport=rc&&rc.style.display!=='none';
+ const meta=(document.getElementById('rapportMeta')||{}).textContent||'';
+ const semWrap=document.getElementById('rapportSemanalWrap');
+ return '<div class="reu-cab"><h3>Rapport del área'+(currentUser?' · '+gsEsc(currentUser):'')+'</h3><span>Semana '+_isoWeek(sem.start)+' ('+_weekKeyLabel(sem.start,sem.end)+') · '+x.ids.length+' tiendas'+(hasta?' · datos hasta el '+hasta:'')+'</span></div>'
+  +_reunionBloqueCifras(d)
+  +(hayRapport?_a4BloqueRapport('rapportExecutive','Resumen ejecutivo'+(meta.trim()?' · '+meta.trim():'')):'')
+  +_a4Sec('Palancas del Q4',_a4PalancasQ4Html(d,x.semArea,x.semTiendas))
+  +_a4Sec('Evolución de las últimas '+x.ev.length+' semanas',_a4EvolucionHtml(x.ev,x.ids))
+  +_a4Sec('Objetivos y FOCO por tienda · semana '+_isoWeek(sem.start),_a4ObjetivosFocoHtml(d))
+  +_a4Sec('Detalle por tienda · semana '+_isoWeek(sem.start)+' y '+x.mesTxt,_a4FichasHtml(x.ids,x.semTiendas,x.mesDatos),true)
+  +(hayRapport?(
+    (semWrap&&semWrap.style.display==='none'?'':_a4BloqueRapport('rapportSemanal','Tres que van bien y tres a impulsar'))
+    +_a4BloqueRapport('rapportHighlights','Lo que está funcionando')
+    +_a4BloqueRapport('rapportPromotions','Promociones activas en el periodo')
+    +_a4BloqueRapport('rapportPriorities','Dónde hay recorrido')
+    +_a4BloqueRapport('rapportDiagnostics','Diagnóstico KPI')
+    +_a4BloqueRapport('rapportActions','Acciones recomendadas')
+    +_a4BloqueRapport('rapportPlan','Plan de acción recomendado')
+    +_a4BloqueRapport('rapportNext','Qué revisar en el siguiente periodo')):'')
+  +'<p class="a4-nota" style="margin-top:12px">FARO separa dato, interpretación y riesgo. Este rapport no atribuye causalidad ni garantiza resultados futuros.</p>';
+}
+// PDF del Rapport FARO (área entera).
+async function rapportPdf(){
+ const w=_a4Ventana('Rapport del área');
+ if(!w) return;
+ try{
+  if(!realDataLoaded){ _a4Escribir(w,'Rapport del área','<p>Carga datos reales para preparar el rapport.</p>'); return; }
+  if(typeof renderRapport==='function') renderRapport();
+  const d=await _reunionDatos();
+  _a4Escribir(w,'Rapport del área',_a4AreaHtml(d));
+ }catch(e){ _faroLog('warn','rapportPdf',e); _a4Error(w,e); }
+}
+// PDF de la reunión del martes, en la versión que se está viendo.
+async function reunionPdf(){
+ const tiendas=reunionVersionActual==='tiendas', titulo='Reunión del área · '+(tiendas?'tiendas':'gerencia');
+ const w=_a4Ventana(titulo);
+ if(!w) return;
+ try{
+  if(!realDataLoaded){ _a4Escribir(w,titulo,'<p>Carga datos reales para preparar la reunión.</p>'); return; }
+  const d=await _reunionDatos();
+  _a4Escribir(w,titulo,tiendas?_reunionHtmlTiendas(d):_a4GerenciaHtml(d));
+ }catch(e){ _faroLog('warn','reunionPdf',e); _a4Error(w,e); }
+}
+
+// ─── CIERRE DEL MES EN A4 (gerencia y tiendas) ─────────────
+// 01/12/2026 (César): como la reunión del martes, pero del mes. Dos versiones en
+// PDF A4: gerencia (nombra tiendas) y tiendas (colectiva: nombra solo a las que
+// van bien). Misma base que el cierre de mes (_cierreMesDatos: acumulado oficial
+// si el mes está cerrado) y mismas frases (_cierreFrases). El cierre en pantalla
+// y el de una página por tienda no cambian.
+function _a4MesSiguiente(mes){ const [a,m]=String(mes).split('-').map(Number); return m===12?(a+1)+'-01':a+'-'+String(m+1).padStart(2,'0'); }
+// Palanca del área en el mes: media de las tiendas ponderada por su venta (como la reunión).
+function _a4PalancaMes(filas,clave){
+ const xs=(filas||[]).map(f=>f.d).filter(d=>d&&_finite(d[clave])&&_finite(d.sales));
+ const peso=xs.reduce((a,d)=>a+Number(d.sales),0);
+ return peso?xs.reduce((a,d)=>a+Number(d[clave])*Number(d.sales),0)/peso:null;
+}
+// Todo lo que usan las dos versiones. hoyISO: para saber si el mes ya ha terminado.
+function _a4CierreBase(mes,filas,hoyISO){
+ const ids=filas.map(f=>f.id), a=_dirAgregar(filas);
+ const objMes=(typeof omObjetivosDelMes==='function')?omObjetivosDelMes(mes):new Map();
+ const tiendas=filas.map(f=>{
+  const o=objMes.get(f.id)||null, ok=f.d&&_historyValid(f.d.sales);
+  return {id:f.id,d:f.d,k:ok?_dirAgregar([f]):null,o,
+   cumpl:(o&&ok&&Number(o.valor_objetivo)>0)?Number(f.d.sales)/Number(o.valor_objetivo)*100:null};
+ });
+ const conObj=tiendas.filter(t=>t.cumpl!==null);
+ const meta=conObj.reduce((s,t)=>s+Number(t.o.valor_objetivo),0), real=conObj.reduce((s,t)=>s+Number(t.d.sales),0);
+ const sig=_a4MesSiguiente(mes), objSig=(typeof omObjetivosDelMes==='function')?omObjetivosDelMes(sig):new Map();
+ const metaSig=ids.reduce((s,id)=>s+(objSig.has(id)?Number(objSig.get(id).valor_objetivo||0):0),0);
+ const fin=_omLimites(mes).fin, cerrado=!!(hoyISO&&hoyISO>fin);
+ return {ids,a,tiendas,conObj,meta,real,metaSig,cerrado,
+  dias:cerrado?0:_proyDiasRestantes(latestHistoryDate,mes),
+  mesTxt:String(_omNombreMes(mes)).toLowerCase(),sigTxt:String(_omNombreMes(sig)).toLowerCase().split(' de ')[0],
+  club:_a4PalancaMes(filas,'club'),mv:_a4PalancaMes(filas,'mv'),sel:_a4PalancaMes(filas,'sel')};
+}
+function _a4CierreCabecera(b,nombre,quien){
+ const hasta=latestHistoryDate?latestHistoryDate.split('-').reverse().join('/'):'';
+ return '<div class="reu-cab"><h3>Cierre de '+gsEsc(b.mesTxt)+' · '+gsEsc(quien)+'</h3><span>'+gsEsc(nombre)+' · '+b.ids.length+' tiendas'
+  +(b.cerrado?'':' · mes en curso')+(hasta?' · datos hasta el '+hasta:'')+'</span></div>';
+}
+function _a4CierreCifras(b){
+ const a=b.a, cv=a.conversion||{}, cumplen=b.conObj.filter(t=>t.cumpl>=100).length;
+ return '<div class="reu-sub">El mes</div><div class="reu-kpis">'
+  +_reunionKpi('Venta',_eur0(a.ventas.cy),_reunionPct(a.ventas.pct)+' frente al año pasado',_reunionCls(a.ventas.pct))
+  +_reunionKpi('Tickets',a.tickets.cy!==null?_milesES(a.tickets.cy):'—',_reunionPct(a.tickets.pct),_reunionCls(a.tickets.pct))
+  +_reunionKpi('Ticket medio',a.aov.cy!==null?_cierreTexto(a.aov.cy,2)+' €':'—',_reunionPct(a.aov.pct),_reunionCls(a.aov.pct))
+  +_reunionKpi('UPT',a.upt.cy!==null?_cierreTexto(a.upt.cy,2):'—',_reunionPct(a.upt.pct),_reunionCls(a.upt.pct))
+  +_reunionKpi('Conversión',cv.cy!=null?_cierreTexto(cv.cy,1)+' %':'—',cv.puntos!=null?(cv.puntos>0?'+':'')+_cierreTexto(cv.puntos,1)+' puntos':'tiendas con contador',_reunionCls(cv.puntos))
+  +_reunionKpi('Objetivo del mes',b.meta?_cierreTexto(b.real/b.meta*100,1)+' %':'—',b.meta?cumplen+' de '+b.conObj.length+' tiendas lo cumplen':'sin objetivo del mes',b.meta?(b.real>=b.meta?'pos':'warn'):'')
+  +'</div><div class="reu-sub">Palancas del mes</div><div class="reu-kpis">'
+  +_reunionKpi('Club',b.club!==null?_cierreTexto(b.club,1)+' %':'—','objetivo 60 %',b.club===null?'':(b.club>=60?'pos':'warn'))
+  +_reunionKpi('Marcas Verdes',b.mv!==null?fmt(b.mv):'—','frente al año pasado',_reunionCls(b.mv))
+  +_reunionKpi('Selectivo',b.sel!==null?fmt(b.sel):'—','frente al año pasado',_reunionCls(b.sel))
+  +'</div>';
+}
+function _a4CierreTablaHtml(b){
+ const pctC=v=>v===null?'<span class="s0">—</span>':'<span class="'+(v>=100?'p':'m')+'">'+_cierreTexto(v,1)+' %</span>';
+ const filas=b.tiendas.filter(t=>t.k).sort((x,y)=>(y.k.ventas.pct??-1e9)-(x.k.ventas.pct??-1e9));
+ const tr=(nombre,k,t,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><td>'+nombre+'</td><td class="n">'+_eur0(k.ventas.cy)+'</td><td class="n">'+(k.ventas.ly===null?'—':_eur0(k.ventas.ly))+'</td>'
+  +'<td class="n">'+(k.ventas.dif===null?'—':fmtEur(k.ventas.dif))+'</td><td class="n">'+_a4Pct(k.ventas.pct)+'</td>'
+  +'<td class="n">'+_a4Pct(k.tickets.pct)+'</td><td class="n">'+_a4Pct(k.aov.pct)+'</td><td class="n">'+_a4Pct(k.upt.pct)+'</td>'
+  +'<td class="n">'+pctC(t.cumpl)+'</td><td class="n">'+(t.d&&_historyValid(t.d.club)?_cierreTexto(t.d.club,1)+' %':'—')+'</td>'
+  +'<td class="n">'+_a4Pct(t.d?t.d.sel:null)+'</td><td class="n">'+_a4Pct(t.d?t.d.mv:null)+'</td></tr>';
+ return '<table><thead><tr><th>Tienda</th><th class="n">Venta</th><th class="n">Año pasado</th><th class="n">Diferencia</th><th class="n">%</th><th class="n">Tickets</th><th class="n">T. medio</th><th class="n">UPT</th><th class="n">Obj. mes</th><th class="n">Club</th><th class="n">Selectivo</th><th class="n">M. Verdes</th></tr></thead><tbody>'
+  +filas.map(t=>tr(_a4Nombre(t.id),t.k,t)).join('')
+  +tr('Área',b.a,{cumpl:b.meta?b.real/b.meta*100:null,d:{club:b.club,sel:b.sel,mv:b.mv}},'a4-total')+'</tbody></table>'
+  +'<p class="a4-nota">Ventas con IVA. Diferencia y % solo con los días comparables. Tickets, ticket medio y UPT: % frente al año pasado. Club, Selectivo y Marcas Verdes del acumulado del mes.</p>';
+}
+// Semanas del mes (cortadas en el día 1 y el último) del área y de cada tienda.
+function _a4CierreSemanas(mes,ids){
+ const porTienda=new Map(ids.map(id=>[id,_cierreSemanasTienda(mes,id)]));
+ const claves=[...new Set([...porTienda.values()].flat().map(s=>s.desde))].sort();
+ return claves.map(k=>{
+  const items=ids.map(id=>{ const s=(porTienda.get(id)||[]).find(x=>x.desde===k); return s?{id,d:s.d,hasta:s.hasta}:null; }).filter(Boolean);
+  return {ini:k,hasta:items.reduce((m,x)=>x.hasta>m?x.hasta:m,k),area:_dirAgregar(items),tiendas:new Map(items.map(x=>[x.id,{d:x.d,ks:_dirAgregar([x])}]))};
+ });
+}
+function _a4EtiquetaTramo(s){
+ const f=iso=>iso.slice(8,10)+'/'+iso.slice(5,7);
+ return '<b>S'+_isoWeek(s.ini)+'</b> <span style="color:#64748b">'+f(s.ini)+'–'+f(s.hasta)+'</span>';
+}
+function _a4CierreQ4Html(b){
+ const con=b.tiendas.filter(t=>t.k);
+ const lista=(xs,f)=>xs.length?xs.map(t=>gsEsc(t.id)+' ('+f(t)+')').join(', '):'ninguna';
+ const tkMal=con.filter(t=>t.k.tickets.pct!==null&&t.k.tickets.pct<0), tkOk=con.filter(t=>t.k.tickets.pct!==null&&t.k.tickets.pct>=0);
+ const clubDe=t=>t.d&&_historyValid(t.d.club)?Number(t.d.club):null;
+ const clubBajo=con.filter(t=>clubDe(t)!==null&&clubDe(t)<60), t30=b.tiendas.find(t=>t.id==='T30');
+ const uptMal=con.filter(t=>t.k.upt.pct!==null&&t.k.upt.pct<0);
+ const fila=(foco,dato,detalle)=>'<tr><td><b>'+foco+'</b></td><td>'+dato+'</td><td style="font-size:8pt">'+detalle+'</td></tr>';
+ return '<table><thead><tr><th>Foco del Q4</th><th>Dato del área en el mes</th><th>Tiendas</th></tr></thead><tbody>'
+  +fila('1. Clientes: tickets +0 %',_a4Pct(b.a.tickets.pct),tkOk.length+' de '+con.length+' en +0 % o más. Por debajo: '+lista(tkMal,t=>fmt(t.k.tickets.pct)))
+  +fila('2. Club: 60 % de venta identificada',(b.club!==null?_cierreTexto(b.club,1)+' %':'—')+(t30?'<br>T30 (prioridad): '+(clubDe(t30)!==null?_cierreTexto(clubDe(t30),1)+' %':'—'):''),'Por debajo del 60 %: '+lista(clubBajo,t=>_cierreTexto(clubDe(t),1)+' %'))
+  +fila('3. Unidades por ticket y segundo producto',_a4Num(b.a.upt.cy,2)+' · '+_a4Pct(b.a.upt.pct),'Por debajo del año pasado: '+lista(uptMal,t=>fmt(t.k.upt.pct)))
+  +fila('4. Ticket medio y objetivo propio',_a4Num(b.a.aov.cy,2,' €')+' · '+_a4Pct(b.a.aov.pct),b.conObj.length?b.conObj.filter(t=>t.cumpl>=100).length+' de '+b.conObj.length+' cumplen su objetivo del mes.':'Sin objetivo del mes.')
+  +fila('5. Ofertas fuera de Club','Sin dato en FARO','—')
+  +'</tbody></table>';
+}
+// FOCO que trabajó cada tienda cada semana del mes y si funcionó (lo dice el
+// plan de la semana siguiente). planes: filas de plan_semanal_faro.
+function _a4CierreFocoSemanasHtml(mes,ids,planes){
+ if(!(planes||[]).length) return '<p class="a4-nota">Sin planes semanales guardados en el mes (solo se leen los del coordinador que entra en FARO).</p>';
+ const {inicio,fin}=_omLimites(mes);
+ const lunes=[]; for(let d=getWeekBounds(inicio).start;d<=fin;d=_gerMasDias(d,7)) lunes.push(d);
+ const plan=(t,l)=>planes.find(p=>p.tienda===t&&p.semana_inicio===l)||null;
+ const celda=(t,l)=>{
+  const p=plan(t,l), sig=plan(t,_gerMasDias(l,7));
+  if(!p||!p.foco_nuevo) return '<span class="s0">—</span>';
+  const fe=_reunionFocoEstado[(sig&&sig.evaluacion_foco_anterior)||'SIN_DATOS']||_reunionFocoEstado.SIN_DATOS;
+  return gsEsc(p.foco_nuevo)+'<br><span class="badge '+fe[0]+'">'+fe[1]+'</span>';
+ };
+ return '<table><thead><tr><th>Tienda</th>'+lunes.map(l=>'<th>S'+_isoWeek(l)+'</th>').join('')+'</tr></thead><tbody>'
+  +ids.map(id=>'<tr><td>'+_a4Nombre(id)+'</td>'+lunes.map(l=>'<td style="font-size:8pt">'+celda(id,l)+'</td>').join('')+'</tr>').join('')
+  +'</tbody></table>';
+}
+async function _a4CierrePlanes(mes,ids){
+ if(!sb||!currentUserId) return [];
+ const {inicio,fin}=_omLimites(mes);
+ const r=await sb.from('plan_semanal_faro').select('semana_inicio,tienda,foco_nuevo,foco_anterior,evaluacion_foco_anterior')
+  .eq('user_id',currentUserId).gte('semana_inicio',getWeekBounds(inicio).start).lte('semana_inicio',_gerMasDias(getWeekBounds(fin).start,7));
+ if(r.error) throw r.error;
+ return (r.data||[]).filter(p=>ids.includes(p.tienda));
+}
+// Foco del mes por división (el mismo bloque que añade el cierre en pantalla).
+async function _a4CierreFocoDiv(mes,ids){
+ if(!sb||!currentUserId) return '';
+ await focoCargar();
+ const focos=focoDivisiones.filter(f=>f.semana_inicio===mes+'-01'&&ids.includes(f.tienda));
+ if(!focos.length) return '';
+ const r=await sb.from('ventas_division_faro').select('*').eq('periodo','MES').eq('fecha_inicio',mes+'-01').in('tienda',[...new Set(focos.map(f=>f.tienda))]);
+ if(r.error) throw r.error;
+ return _cierreFocoHtml(mes,ids,focos,r.data||[]);
+}
+function _a4CierreSumaRestaHtml(b){
+ const conDif=b.tiendas.filter(t=>t.k&&t.k.ventas.dif!==null);
+ const suben=conDif.filter(t=>t.k.ventas.dif>0).sort((x,y)=>y.k.ventas.dif-x.k.ventas.dif).slice(0,3);
+ const bajan=conDif.filter(t=>t.k.ventas.dif<0).sort((x,y)=>x.k.ventas.dif-y.k.ventas.dif).slice(0,3);
+ const li=t=>'<li>'+_a4Nombre(t.id)+': '+fmtEur(t.k.ventas.dif)+' ('+fmt(t.k.ventas.pct)+')</li>';
+ const perdida=b.tiendas.filter(t=>t.k).map(t=>({t,lineas:psVentaPerdida(_gerKpisPerdida({ks:t.k,dSem:t.d,dMes:t.d}))})).filter(x=>x.lineas.length);
+ return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:9pt">'
+  +'<div class="alert ok" style="display:block"><b class="p">Lo que más ha sumado</b><ul style="margin:4px 0 0 16px;padding:0">'+(suben.map(li).join('')||'<li>Ninguna tienda por encima del año pasado.</li>')+'</ul></div>'
+  +'<div class="alert warn" style="display:block"><b class="m">Lo que más ha restado</b><ul style="margin:4px 0 0 16px;padding:0">'+(bajan.map(li).join('')||'<li>Ninguna tienda por debajo del año pasado.</li>')+'</ul></div></div>'
+  +'<h3 style="font-size:10pt;margin:10px 0 4px">Dónde se ha dejado venta</h3>'
+  +(perdida.length?'<table><thead><tr><th>Tienda</th><th>Oportunidad perdida en el mes</th></tr></thead><tbody>'
+   +perdida.map(x=>'<tr><td>'+_a4Nombre(x.t.id)+'</td><td style="font-size:8pt;line-height:1.5">'+x.lineas.map(l=>gsEsc(String(l).replace(/^·\s*/,''))).join('<br>')+'</td></tr>').join('')+'</tbody></table>'
+   :'<p class="a4-nota">Ninguna tienda pierde venta frente al año pasado en el mes.</p>');
+}
+function _a4CierreGerenciaHtml(mes,nombre,filas,extra,hoyISO){
+ const b=_a4CierreBase(mes,filas,hoyISO), x=extra||{};
+ const prev=b.meta?{meta:b.meta,real:b.real,proy:null,falta:Math.max(0,b.meta-b.real),dias:b.dias,
+  porDia:(!b.cerrado&&b.dias>0&&b.meta>b.real)?(b.meta-b.real)/b.dias:null}:null;
+ const concl=_a4Conclusiones({periodo:'mes',mesCerrado:b.cerrado,semana:b.a,club:b.club,conT30:b.ids.includes('T30'),prevision:prev,
+  objetivoSiguiente:b.metaSig?{mesTxt:b.sigTxt,meta:b.metaSig}:null,
+  tiendas:b.tiendas.map(t=>({id:t.id,ventaPct:t.k?t.k.ventas.pct:null,ticketsPct:t.k?t.k.tickets.pct:null,cumplObj:t.cumpl}))});
+ return _a4CierreCabecera(b,nombre,'gerencia')+_a4CierreCifras(b)
+  +'<div class="reu-lectura" style="font-weight:400;line-height:1.7">'+_cierreFrases(mes,filas).join('<br>')+'</div>'
+  +_a4Sec('Tiendas · '+b.mesTxt,_a4CierreTablaHtml(b))
+  +_a4Sec('Semana a semana',_a4EvolucionHtml(_a4CierreSemanas(mes,b.ids),b.ids,_a4EtiquetaTramo))
+  +_a4Sec('Palancas del Q4 en el mes',_a4CierreQ4Html(b))
+  +_a4Sec('FOCO del mes por tienda',_a4CierreFocoSemanasHtml(mes,b.ids,x.planes)+(x.focoDiv||''))
+  +_a4Sec('Lo que más ha sumado y restado',_a4CierreSumaRestaHtml(b))
+  +_a4Sec('Conclusiones y acciones para el mes que viene',_a4ConclusionesHtml(concl,'mes'));
+}
+// Versión para las tiendas: lo que va bien con nombre; lo que falta, sin nombres.
+function _a4CierreTiendasHtml(mes,nombre,filas,hoyISO){
+ const b=_a4CierreBase(mes,filas,hoyISO);
+ const con=b.tiendas.filter(t=>t.k&&t.k.ventas.pct!==null);
+ const crecen=con.filter(t=>t.k.ventas.pct>0).sort((x,y)=>y.k.ventas.pct-x.k.ventas.pct);
+ const masClientes=con.filter(t=>t.k.tickets.pct!==null&&t.k.tickets.pct>0).length;
+ const cumplen=b.conObj.filter(t=>t.cumpl>=100).sort((x,y)=>y.cumpl-x.cumpl);
+ const bien=crecen.map(t=>'<li><b>'+gsEsc(t.id)+'</b>: '+_eur0(t.k.ventas.cy)+', '+fmt(t.k.ventas.pct)
+  +(t.k.tickets.pct!==null?(t.k.tickets.pct>=0?' y '+fmt(t.k.tickets.pct)+' en clientes':' con menos clientes ('+fmt(t.k.tickets.pct)+'): cada cliente se lleva más'):'')+'.</li>');
+ if(cumplen.length) bien.push('<li>Cumplen su objetivo del mes: '+cumplen.map(t=>'<b>'+gsEsc(t.id)+'</b> ('+Math.round(t.cumpl)+' %)').join(', ')+'.</li>');
+ const rec=[];
+ const restan=con.filter(t=>t.k.ventas.dif!==null&&t.k.ventas.dif<0);
+ if(restan.length) rec.push('<li><b>Venta</b> · '+restan.length+(restan.length===1?' tienda está':' tiendas están')+' por debajo del año pasado: entre todas, '+_eur0(Math.abs(restan.reduce((s,t)=>s+t.k.ventas.dif,0)))+' menos. Es la venta que tenemos que recuperar entre todos.</li>');
+ const pierden=con.filter(t=>t.k.tickets.pct!==null&&t.k.tickets.pct<0).length;
+ if(pierden) rec.push('<li><b>Clientes</b> · '+pierden+(pierden===1?' tienda ha atendido':' tiendas han atendido')+' a menos clientes que el año pasado. Atender a cada cliente que entra y que nadie salga sin una propuesta.</li>');
+ const upt=con.filter(t=>t.k.upt.pct!==null&&t.k.upt.pct<0).length;
+ if(upt) rec.push('<li><b>Unidades por ticket</b> · '+upt+(upt===1?' tienda vende':' tiendas venden')+' menos unidades por cliente. '+PLAN_ACCION_POR_KPI.upt+'.</li>');
+ const noLlegan=b.conObj.filter(t=>t.cumpl<100).length;
+ if(noLlegan) rec.push('<li><b>Objetivo</b> · '+noLlegan+(noLlegan===1?' tienda no ha llegado':' tiendas no han llegado')+' a su objetivo del mes.</li>');
+ if(b.club!==null&&b.club<60) rec.push('<li><b>Club</b> · el área está en el '+_cierreTexto(b.club,1)+' % de venta con cliente identificado; el objetivo es el 60 %. Alta en caja a cada cliente sin tarjeta.</li>');
+ const reto=[];
+ if(b.metaSig) reto.push('<li>Objetivo de '+gsEsc(b.sigTxt)+': <b>'+_eur0(b.metaSig)+'</b> entre todas las tiendas.</li>');
+ reto.push('<li>El reto de la empresa son los clientes: tickets al menos como el año pasado. Cada ticket cuenta.</li>');
+ reto.push('<li>Club: el 60 % de la venta con cliente identificado.</li>');
+ return _a4CierreCabecera(b,nombre,'tiendas')+_a4CierreCifras(b)
+  +'<div class="reu-lectura">'+crecen.length+' de '+con.length+' tiendas venden más que el año pasado y '+masClientes+(masClientes===1?' atiende':' atienden')+' a más clientes. El reto de la empresa son los clientes: cada ticket cuenta.</div>'
+  +'<div class="reu-sub">Lo que ha ido bien</div>'+(bien.length?'<ul class="reu-lista">'+bien.join('')+'</ul>':'<div style="font-size:12px">Este mes ninguna tienda cumple todo a la vez; hay avances en cada indicador.</div>')
+  +(rec.length?'<div class="reu-sub">Dónde tenemos recorrido</div><ul class="reu-lista">'+rec.join('')+'</ul>':'')
+  +'<div class="reu-sub">El reto del mes que viene</div><ul class="reu-lista">'+reto.join('')+'</ul>';
+}
+// PDF del cierre del mes elegido en Informes → Cierre de mes.
+async function cierrePdf(version){
+ const ger=version!=='tiendas';
+ const mes=document.getElementById('cierreMesRp')?.value||_cierreMesPorDefecto(), al=_cierreAlcance();
+ const titulo='Cierre de '+String(_omNombreMes(mes)).toLowerCase()+' · '+(ger?'gerencia':'tiendas');
+ const w=_a4Ventana(titulo);
+ if(!w) return;
+ try{
+  if(!realDataLoaded||!al.ids.length){ _a4Escribir(w,titulo,'<p>'+(!realDataLoaded?'Todavía no hay datos cargados.':'Elige un coordinador con tiendas.')+'</p>'); return; }
+  const filas=_cierreMesDatos(mes,al.ids,stores.map(s=>s.id));
+  if(!filas.some(f=>f.d&&_historyValid(f.d.sales))){ _a4Escribir(w,titulo,'<p>No hay datos de '+gsEsc(_omNombreMes(mes))+' para estas tiendas.</p>'); return; }
+  const hoy=_dateISO(new Date());
+  if(!ger){ _a4Escribir(w,titulo,_a4CierreTiendasHtml(mes,al.nombre,filas,hoy)); return; }
+  let planes=[], focoDiv='';
+  try{ planes=await _a4CierrePlanes(mes,al.ids); }catch(e){ _faroLog('warn','cierrePdf · planes',e); }
+  try{ focoDiv=await _a4CierreFocoDiv(mes,al.ids); }catch(e){ _faroLog('warn','cierrePdf · foco por división',e); }
+  _a4Escribir(w,titulo,_a4CierreGerenciaHtml(mes,al.nombre,filas,{planes,focoDiv},hoy));
+ }catch(e){ _faroLog('warn','cierrePdf',e); _a4Error(w,e); }
 }
 
 // ─── 12C. PROMOCIONES ───────────────────────────────────────
@@ -17370,21 +17939,18 @@ function _cierreAlcance(){
 
 function _cierreTexto(n,dec){ return (n===null||n===undefined||!Number.isFinite(Number(n)))?'—':Number(n).toFixed(dec).replace('.',','); }
 
-// HTML del rapport. Pura salvo lecturas de mapa y objetivos: se prueba sin pantalla.
-function _cierreHtml(mes,nombre,filas){
+// Resumen del mes en frases (01/12/2026: separado de _cierreHtml para el PDF del
+// cierre en A4). Devuelve HTML corto por frase. Pura salvo los objetivos del mes.
+function _cierreFrases(mes,filas){
  const a=_dirAgregar(filas);
- const mapa=new Map((faroMapaTiendas||[]).map(t=>[t.tienda,t]));
  const objMes=(typeof omObjetivosDelMes==='function')?omObjetivosDelMes(mes):new Map();
  const tiendas=filas.map(f=>({...f,k:_dirAgregar([f])})).filter(t=>t.d&&_historyValid(t.d.sales));
- const mesTxt=String(_omNombreMes(mes)).toLowerCase();
- const mesSolo=mesTxt.split(' de ')[0];
+ const mesSolo=String(_omNombreMes(mes)).toLowerCase().split(' de ')[0];
  const pct=p=>(p>0?'+':'')+_cierreTexto(p,1)+' %';
  const color=p=>'<b style="color:var(--'+(p>=0?'green':'red')+')">'+pct(p)+'</b>';
  const euros=v=>_eur0(Math.abs(v));
  const metaTotal=[...objMes.entries()].filter(([id])=>filas.some(f=>f.id===id)).reduce((s,[,o])=>s+Number(o.valor_objetivo||0),0);
  const realConMeta=tiendas.filter(t=>objMes.has(t.id)).reduce((s,t)=>s+Number(t.d.sales),0);
-
- // Resumen en frases: lo que se diría en una reunión.
  const frases=[];
  if(a.ventas.cy!==null){
   let f='Las tiendas han vendido <b>'+_eur0(a.ventas.cy)+'</b>';
@@ -17407,6 +17973,26 @@ function _cierreHtml(mes,nombre,filas){
  const conPct=tiendas.filter(t=>t.k.ventas.pct!==null);
  const crecen=conPct.filter(t=>t.k.ventas.pct>=0).length;
  if(conPct.length) frases.push('<b>'+crecen+' de '+conPct.length+'</b> tiendas venden más que el año pasado.');
+ return frases;
+}
+
+// HTML del rapport. Pura salvo lecturas de mapa y objetivos: se prueba sin pantalla.
+function _cierreHtml(mes,nombre,filas){
+ const a=_dirAgregar(filas);
+ const mapa=new Map((faroMapaTiendas||[]).map(t=>[t.tienda,t]));
+ const objMes=(typeof omObjetivosDelMes==='function')?omObjetivosDelMes(mes):new Map();
+ const tiendas=filas.map(f=>({...f,k:_dirAgregar([f])})).filter(t=>t.d&&_historyValid(t.d.sales));
+ const mesTxt=String(_omNombreMes(mes)).toLowerCase();
+ const mesSolo=mesTxt.split(' de ')[0];
+ const pct=p=>(p>0?'+':'')+_cierreTexto(p,1)+' %';
+ const color=p=>'<b style="color:var(--'+(p>=0?'green':'red')+')">'+pct(p)+'</b>';
+ const euros=v=>_eur0(Math.abs(v));
+ const metaTotal=[...objMes.entries()].filter(([id])=>filas.some(f=>f.id===id)).reduce((s,[,o])=>s+Number(o.valor_objetivo||0),0);
+ const realConMeta=tiendas.filter(t=>objMes.has(t.id)).reduce((s,t)=>s+Number(t.d.sales),0);
+
+ // Resumen en frases: lo que se diría en una reunión (también va en el PDF del cierre).
+ const frases=_cierreFrases(mes,filas);
+ const conPct=tiendas.filter(t=>t.k.ventas.pct!==null);
 
  const conDif=tiendas.filter(t=>t.k.ventas.dif!==null);
  const masCrece=conPct.slice().sort((x,y)=>y.k.ventas.pct-x.k.ventas.pct)[0]||null;
@@ -17670,13 +18256,14 @@ function _gerAnexoHtml(x){
  return '<div class="st" style="margin-top:18px">Para gerencia · '+_dirEsc(mesTxt)+(ultimoMes?' hasta el '+ultimoMes.slice(8,10)+'/'+ultimoMes.slice(5,7):'')+'</div>'
   +(meta?'<div style="font-size:12px;line-height:1.7;margin-bottom:10px"><b>Objetivo del mes:</b> '+_eur0(realMeta)+' de '+_eur0(meta)+' ('+_cierreTexto(realMeta/meta*100,1)+' %).'
    +(prevision?' <i style="color:var(--ink-soft)">Previsión · '+prevision+'</i>':'')+'</div>':'')
-  // Palancas del mes por tienda y cumplimiento del objetivo del mes
-  +'<div class="dtable"><table><thead><tr><th>Tienda</th><th>Obj. mes</th><th>Selectivo</th><th>Marcas Verdes</th><th>Club</th><th>Marcas de Oportunidad</th></tr></thead><tbody>'
+  // Palancas del mes por tienda y cumplimiento del objetivo del mes. En el PDF
+  // de gerencia (sinPalancas) va la tabla ampliada de _a4PalancasTiendaHtml.
+  +(x.sinPalancas?'':'<div class="dtable"><table><thead><tr><th>Tienda</th><th>Obj. mes</th><th>Selectivo</th><th>Marcas Verdes</th><th>Club</th><th>Marcas de Oportunidad</th></tr></thead><tbody>'
   +filas.map(f=>{ const d=f.dMes||{}; return '<tr><td>'+nom(f.id)+'</td>'
    +'<td>'+(f.cumplMes===null?'—':'<b style="color:var(--'+(f.cumplMes>=100?'green':'ink-mid')+')">'+_cierreTexto(f.cumplMes,1)+' %</b>')+'</td>'
    +'<td>'+palanca(d.sel)+'</td><td>'+palanca(d.mv)+'</td>'
    +'<td>'+(_historyValid(d.club)?_cierreTexto(d.club,1)+' %':'—')+'</td><td>'+palanca(d.ocas)+'</td></tr>'; }).join('')
-  +'</tbody></table></div>'
+  +'</tbody></table></div>')
   +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:10px 0 4px;font-size:12px">'
   +'<div class="alert" style="display:block"><b style="color:var(--green)">Lo que más suma en la semana</b><ul style="margin:6px 0 0 18px;padding:0">'+(suben.map(linDif).join('')||'<li>Ninguna tienda por encima del año pasado.</li>')+'</ul></div>'
   +'<div class="alert warn" style="display:block"><b style="color:var(--red)">Lo que más resta</b><ul style="margin:6px 0 0 18px;padding:0">'+(bajan.map(linDif).join('')||'<li>Ninguna tienda por debajo del año pasado.</li>')+'</ul></div>'
