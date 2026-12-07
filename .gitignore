@@ -1,0 +1,59 @@
+# FARO · lo que nunca va al repositorio público
+# Solo se publican index.html, los .md públicos, docs/*.md y tests/*.js.
+
+# Claves y configuración local
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+.claude/
+.vscode/
+.idea/
+
+# SQL y documentación interna (viven en FARO\sql y FARO\documentos)
+*.sql
+PENDIENTES_INTERNO*.md
+*_INTERNO*
+*AUDITORIA*
+*SEGURIDAD*
+
+# Datos comerciales y documentos
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.json
+*.json.gz
+*.db
+*.sqlite
+*.pdf
+*.docx
+*.doc
+*.pptx
+*.msg
+*.eml
+
+# Copias, capturas y comprimidos
+copias/
+backup*/
+*.bak
+*.orig
+*.zip
+*.7z
+*.rar
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+
+# Temporales y sistema
+node_modules/
+tmp/
+*.tmp
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*

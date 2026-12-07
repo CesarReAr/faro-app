@@ -91,7 +91,7 @@ reforzar propuesta de tratamiento selectivo en cada venta relevante
 Revisaremos la evolución al cierre de la semana.
 
 Un saludo
-César
+Coordinación
 ```
 
 El **mensaje de área** añade la lectura del área, el foco general (el más repetido), el objetivo total sumando los objetivos cargados, las tres tiendas más flojas y el foco específico por tienda.
@@ -120,7 +120,7 @@ el foco una semana más y revisar unidades.
 
 ## 8-bis. Las dos familias de Selectivo (12/09)
 
-César manda **siempre dos familias**: **03 Maquillaje Selectivo** y **08 Tratamiento Selectivo**. El plan las trataba como una sola línea de texto. Corregido:
+La coordinación manda **siempre dos familias**: **03 Maquillaje Selectivo** y **08 Tratamiento Selectivo**. El plan las trataba como una sola línea de texto. Corregido:
 
 - **Objetivo por familia**, con importe y unidades, más el total de Selectivo. **Nunca se suman en una sola cifra.**
 - **Mensaje de tienda** con las dos líneas y su total:
@@ -169,7 +169,7 @@ Venta real:            10.240,00 €
 
 Fichero: **`C:\Proyectos\FARO\plantillas\FARO_Objetivos_y_Resultados.xlsx`**
 
-Aclaración de César: **el +10% es de las dos familias de Selectivo, no de la venta general**, y la familia 03 se llama **Color Selectivo** (antes puesta como "Maquillaje"; se sigue reconociendo ese nombre en ficheros antiguos).
+Aclaración de la coordinación: **el +10% es de las dos familias de Selectivo, no de la venta general**, y la familia 03 se llama **Color Selectivo** (antes puesta como "Maquillaje"; se sigue reconociendo ese nombre en ficheros antiguos).
 
 Cuatro hojas:
 

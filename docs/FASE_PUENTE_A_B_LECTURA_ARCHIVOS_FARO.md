@@ -1,6 +1,6 @@
 # Fase puente: lectura de archivos, borrado seguro y días no comparables
 
-Fecha: 11/09/2026 · Estado: aplicado en local, **sin publicar** · SQL `comparabilidad`: **ejecutado por Cesar el 11/09** · SQL `comparabilidad_nota`: **propuesto, sin ejecutar**
+Fecha: 11/09/2026 · Estado: aplicado en local, **sin publicar** · SQL `comparabilidad`: **ejecutado por la coordinación el 11/09** · SQL `comparabilidad_nota`: **propuesto, sin ejecutar**
 
 ## Dónde está FARO
 
