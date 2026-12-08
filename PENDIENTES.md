@@ -21,6 +21,7 @@ Seguimiento público y resumido. El detalle de trabajo (decisiones, datos y segu
   - de gerencia: reunión y cierre mensual, en PDF.
 - **Análisis visual:** del área y de cada tienda.
 - **Incidencias, Marcas Verdes, Club, Promociones y Ficheros.**
+- **Comunicaciones:** notas informativas, parrillas de novedades, KPI de cierre y reuniones, con permisos por ámbito.
 
 ## Próximas mejoras (v1.1)
 

@@ -55,8 +55,9 @@ prueba('semana sin terminar: nunca es completa',!curso.completa&&curso.estado.ev
 const bloque=FILAS.filter(r=>!(r.tienda==='T95'&&(r.fecha==='2026-10-23'||r.fecha==='2026-10-24')))
  .concat([{tienda:'T95',fecha:'2026-10-23',fuente:'SEGUIMIENTO_DIARIO',tipo_periodo:'viernes_sabado',ventas:3500,ventas_ly:3300,tickets:200,tickets_ly:190,comparabilidad:'normal'}]);
 prueba('bloque viernes + sábado cubre los dos días',ctx._visAnalisis({filas:bloque,tiendas:AREA,lunes:'2026-10-19',hoy:HOY,filasFid:FID}).completa);
-const editaProvisional=lanza(()=>ctx.visConfirmar(inc.propuesta,inc.propuesta.visitas[0].id,PERMISO,'x'),/provisional/);
-prueba('propuesta provisional: no se puede editar',editaProvisional);
+// 07/12/2026: con datos pendientes ya se puede planificar (antes no se podía editar).
+const provConf=ctx.visConfirmar(inc.propuesta,inc.propuesta.visitas[0].id,PERMISO,'x');
+prueba('propuesta provisional: se puede planificar igualmente',provConf.visitas[0].estado==='confirmada'&&!provConf.definitiva);
 
 // ── Prioridades y motivos ───────────────────────────────────
 prueba('varias semanas negativas: alta',ev('T91').prioridad==='alta'&&/4 semanas seguidas/.test(ev('T91').motivo),ev('T91').motivo);
@@ -84,7 +85,7 @@ prueba('solo tiendas del área: T40 no se evalúa ni se propone',!A.evaluaciones
 
 // ── Propuesta y calendario ──────────────────────────────────
 const P=A.propuesta;
-prueba('propuesta para la semana siguiente, lunes a viernes',P.semanaPropuesta==='2026-10-26'&&P.dias.join()==='2026-10-26,2026-10-27,2026-10-28,2026-10-29,2026-10-30');
+prueba('propuesta para la semana siguiente, lunes a sábado',P.semanaPropuesta==='2026-10-26'&&P.dias.join()==='2026-10-26,2026-10-27,2026-10-28,2026-10-29,2026-10-30,2026-10-31');
 prueba('una visita por día, alta primero',P.visitas[0].prioridad==='alta'&&P.visitas[0].tienda==='T91'&&new Set(P.visitas.map(v=>v.fecha)).size===5,JSON.stringify(P.visitas.map(v=>[v.tienda,v.prioridad,v.fecha])));
 prueba('la propuesta conserva semana, fecha de generación, versión y revisión',P.semanaAnalizada==='2026-10-19'&&P.generada==='2026-11-02T08:00:00Z'&&P.version===1&&P.revisadaPor===null);
 const pocos=ctx._visPropuesta(A.evaluaciones,'2026-10-19',true,{diasCalendario:3});
@@ -109,13 +110,14 @@ prueba('realizada pide resultado',lanza(()=>ctx.visRealizada(c,id91,'',null,PERM
 c=ctx.visRealizada(c,id91,'Lineal recolocado; segundo producto en el briefing',' 2026-11-16'.trim(),PERMISO);
 prueba('realizada con resultado y próximo seguimiento',c.visitas.find(v=>v.id===id91).estado==='realizada'&&c.visitas.find(v=>v.id===id91).proximoSeguimiento==='2026-11-16');
 c=ctx.visAnadirManual(c,'T94','Mercado Supuesto','2026-10-28','Lanzamiento de campaña',PERMISO,AREA.map(t=>t.id),'Coordinación');
-prueba('añadir una tienda a mano',c.visitas.some(v=>v.manual&&v.tienda==='T94'&&v.fecha==='2026-10-28'));
+// 07/12/2026: la T94 ya estaba recomendada: se mueve al día elegido, no se duplica.
+prueba('añadir a mano una tienda que ya estaba: se mueve, no se duplica',c.visitas.filter(v=>v.tienda==='T94').length===1&&c.visitas.find(v=>v.tienda==='T94').fecha==='2026-10-28'&&c.visitas.find(v=>v.tienda==='T94').estado==='confirmada');
 prueba('no se puede añadir una tienda de fuera del área',lanza(()=>ctx.visAnadirManual(c,'T40','x','2026-10-28','x',PERMISO,AREA.map(t=>t.id)),/de tu área/));
 prueba('solo consulta: Dirección no cambia el calendario',lanza(()=>ctx.visConfirmar(P,id91,LECTURA),/no cambiarlo/)&&lanza(()=>ctx.visAnadirManual(P,'T94','x',null,'x',LECTURA,['T94']),/no cambiarlo/));
 const rev=ctx.visRevisar(c,PERMISO,'Coordinación','2026-11-02T10:00:00Z');
 prueba('revisión: quién y cuándo',rev.revisadaPor==='Coordinación'&&rev.revisadaEn==='2026-11-02T10:00:00Z');
 const v2=ctx._visRegenera(rev,ctx._visPropuesta(A.evaluaciones,'2026-10-19',true,{}));
-prueba('nueva versión: conserva decisiones y añadidos, pide revisar otra vez',v2.version===2&&v2.visitas.find(v=>v.id===id91).estado==='realizada'&&v2.visitas.some(v=>v.manual)&&v2.revisadaPor===null);
+prueba('nueva versión: conserva decisiones y cambios a mano, pide revisar otra vez',v2.version===2&&v2.visitas.find(v=>v.id===id91).estado==='realizada'&&v2.visitas.find(v=>v.tienda==='T94').fecha==='2026-10-28'&&v2.visitas.filter(v=>v.tienda==='T94').length===1&&v2.revisadaPor===null);
 
 // ── Datos personales ────────────────────────────────────────
 prueba('textos con datos laborales o de contacto: rechazados',['Hablar de la baja','Revisar horarios','Vacaciones de la encargada','Ampliación de contrato','llamar al 612 345 678','escribir a x@ejemplo.com']
@@ -130,7 +132,7 @@ prueba('el cálculo no lee campos de personas',!/coordinator_name|observaciones|
 const cal2=ctx.visConfirmar(ctx._visPropuesta(A.evaluaciones,'2026-10-26',true,{}),'v_T93_2026-11-02',PERMISO);
 const R=ctx._visResumenMes([c,cal2],'2026-10',AREA.map(t=>t.id));
 // La T94 añadida a mano nace confirmada.
-prueba('resumen del mes: cuenta estados',R.propuestas===6&&R.realizadas===1&&R.confirmadas===1,JSON.stringify(R));
+prueba('resumen del mes: cuenta estados (la T94 se movió, no se duplicó)',R.propuestas===5&&R.realizadas===1&&R.confirmadas===1,JSON.stringify(R));
 prueba('resumen: tiendas no visitadas y acciones abiertas',R.noVisitadas.length===4&&!R.noVisitadas.includes('T91')&&R.accionesAbiertas.some(x=>x.tienda==='T91'&&x.proximoSeguimiento==='2026-11-16'),JSON.stringify(R));
 prueba('resumen: seguimiento del mes siguiente por próximo seguimiento',R.seguimientoSiguienteMes.includes('T91'),JSON.stringify(R.seguimientoSiguienteMes));
 const Rap=ctx._visResumenMes([ap],'2026-10',AREA.map(t=>t.id));

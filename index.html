@@ -296,6 +296,9 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .vis-anadir{margin:12px 0;font-size:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .vis-reglas{margin:10px 0;font-size:12px}.vis-reglas label{display:inline-block;margin:4px 8px 4px 0;font-size:11px}
 .vis-est-descartada{opacity:.6}.vis-est-realizada{border-left:3px solid #059669}
+.vis-est-propuesta{border-style:dashed}.vis-est-confirmada{border-left:3px solid var(--blue,#2563eb)}
+.vis-dia-fest{background:#f8fafc;outline:1px dashed var(--rule)}.vis-dia-fest .vis-dia-t{color:#92400e}
+.vis-sel{font-size:10px;padding:3px 4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--ink)}
 /* Análisis visual (05/12/2026): gráficos de Mi Área y de la ficha. */
 .av-barra{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .av-ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 12px;font-size:12px;color:var(--ink-soft)}
@@ -341,6 +344,54 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .av-ov .av-svg text{font-size:9px}
 @media (max-width:900px){.av-grid{grid-template-columns:1fr}}
 @media print{.av-amp,.av-ctl,.av-kpis{display:none}}
+/* ─── COMUNICACIONES DE GERENCIA (módulo aparte, 07/12/2026) ─── */
+.com-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s3)}
+.com-cab h2{font-size:18px;font-weight:800;color:var(--ink)}
+.com-cab p{font-size:12px;color:var(--ink-soft);margin-top:4px;max-width:640px;line-height:1.5}
+.com-filtros{background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);padding:var(--s2) var(--s3);margin-bottom:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
+.com-pills{display:flex;gap:var(--s1);flex-wrap:wrap}
+.com-campos{display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center}
+.com-campos select,.com-campos input[type=search]{font:inherit;font-size:12px;padding:6px 8px;border:1px solid var(--rule);border-radius:7px;background:var(--surface);color:var(--ink-mid);min-height:32px}
+.com-campos input[type=search]{flex:1;min-width:180px}
+.com-campos label{font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:6px}
+.com-msg{font-size:12px;border-radius:7px;padding:8px 12px;margin-bottom:var(--s2)}
+.com-msg.ok{background:var(--green-bg);color:var(--green)}
+.com-msg.err{background:var(--red-bg);color:var(--red)}
+.com-msg.info{background:var(--blue-bg);color:var(--accent)}
+.com-caduca{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
+.com-grupo{margin-bottom:var(--s3)}
+.com-lista{background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+.com-doc{display:grid;grid-template-columns:44px 1fr auto;gap:var(--s2) var(--s3);align-items:center;padding:12px var(--s3);border-top:1px solid var(--rule)}
+.com-doc:first-child{border-top:none}
+.com-doc.retirado{opacity:.6}
+.com-tipo{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;letter-spacing:.4px}
+.com-tipo.pdf{background:var(--red-bg);color:var(--red)}
+.com-tipo.xls,.com-tipo.csv{background:var(--green-bg);color:var(--green)}
+.com-tipo.doc{background:var(--blue-bg);color:var(--blue)}
+.com-tit{font-size:14px;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.com-meta{font-size:11.5px;color:var(--ink-soft);margin-top:3px;line-height:1.5;overflow-wrap:anywhere}
+.com-cat{display:inline-block;font-size:10.5px;font-weight:700;color:var(--accent);background:var(--blue-bg);border-radius:5px;padding:1px 6px;margin-right:6px}
+.com-acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.com-vers{grid-column:2 / -1;font-size:11.5px;color:var(--ink-mid);background:var(--bg);border-radius:7px;padding:8px 10px}
+.com-vers table{width:100%;border-collapse:collapse}
+.com-vers td{padding:4px 6px;border-top:1px solid var(--rule);vertical-align:top}
+.com-vers tr:first-child td{border-top:none}
+.com-vacio{background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);padding:28px;text-align:center;font-size:13px;color:var(--ink-soft)}
+#comForm{scroll-margin-top:140px}
+.com-form{background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);padding:var(--s3);margin-bottom:var(--s3);border-left:3px solid var(--accent)}
+.com-form h3{font-size:14px;font-weight:800;color:var(--ink);margin-bottom:var(--s2)}
+.com-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--s2)}
+.com-rej label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.4px}
+.com-rej input,.com-rej select{font:inherit;font-size:13px;font-weight:400;text-transform:none;letter-spacing:0;padding:7px 9px;border:1px solid var(--rule);border-radius:7px;background:var(--surface);color:var(--ink);min-height:36px}
+.com-rej .ancho{grid-column:1 / -1}
+.com-nota{font-size:11.5px;color:var(--ink-soft);margin-top:var(--s2);line-height:1.5}
+.com-pie{display:flex;gap:var(--s2);justify-content:flex-end;margin-top:var(--s3);flex-wrap:wrap}
+@media (max-width:820px){
+ .com-doc{grid-template-columns:40px 1fr}
+ .com-acc{grid-column:1 / -1;justify-content:flex-start}
+ .com-acc .btn{min-height:40px;padding:8px 14px;font-size:13px}
+ .com-vers{grid-column:1 / -1}
+}
 </style>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.min.js" integrity="sha384-dl/4LkSyQ4uEucc48NM6VDZLAjLLq9yMzZ5JLXumBq7Ld33XBof73hseOqPhO89+" crossorigin="anonymous"></script>
@@ -388,6 +439,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
   <button class="nb" onclick="showTab('plan',this)">Plan Semanal</button>
   <button class="nb" onclick="showTab('promociones',this)">Promociones</button>
   <button class="nb" onclick="showTab('ficheros',this)">Ficheros</button>
+  <button class="nb" onclick="showTab('comunicaciones',this)">Comunicaciones</button>
  </nav>
 
  <div class="pbar">
@@ -929,6 +981,18 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
   </div>
 
   <!-- FICHEROS -->
+  <div class="tab" id="tab-comunicaciones">
+   <div class="com-cab">
+    <div>
+     <h2>Comunicaciones de gerencia</h2>
+     <p>Notas, parrillas y KPI de cierre para consultar y descargar. Son documentos de lectura: FARO no calcula nada con ellos. Las cargas de datos (KPIS, FollowUp, objetivos…) se suben en Ficheros.</p>
+    </div>
+    <button class="btn btn-p" id="comBtnSubir" style="display:none" onclick="comAbrirSubida()">+ Subir documento</button>
+   </div>
+   <div id="comMsg"></div>
+   <div id="comForm"></div>
+   <div id="comCuerpo"><div class="com-vacio">Cargando…</div></div>
+  </div>
   <div class="tab" id="tab-ficheros">
    <details id="rutinaFaro" style="margin-bottom:14px;background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);padding:10px 14px">
     <summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--ink-mid)">Rutina FARO · qué cargar, dónde y cuándo</summary>
@@ -2417,6 +2481,7 @@ function showTab(id, btn){
  if(id==='plan')     renderPlanSemanal();
  if(id==='promociones') renderPromotions();
  if(id==='ficheros') renderUL();
+ if(id==='comunicaciones') comRender();
  renderAmbitoBar();
  loadPromotionsFromSupabase().then(()=>{renderAreaPromoBanner();});
 }
@@ -5123,9 +5188,33 @@ function psLineasMesCierre(x){
    out.push('· Marcas Verdes: '+_eur0(m.cy)+(fe?' hasta el '+fe:' en lo que llevamos de mes')+vs+'. '
     +'En todo '+mesTxt+' del año pasado fueron '+_eur0(m.obj)+': llevamos el '+p(m.ratio*100)
     +(m.siguiente?'; faltan '+_eur0(Math.ceil(m.siguiente.falta))+' para el tramo del '+_mmvPct(m.siguiente.pct):'; ya en el tramo máximo')+'.');
+   const sm=m.semana;
+   if(sm&&sm.importe>0&&m.siguiente){
+    const dd=f=>f.slice(8,10)+'/'+f.slice(5,7);
+    out.push('· Marcas Verdes esta semana: '+_eur0(sm.importe)+' ('+dd(sm.desde)+(sm.hasta!==sm.desde?'–'+dd(sm.hasta):'')+', '
+     +sm.dias+(sm.dias===1?' día abierto':' días abiertos')+') para ir a por el tramo del '+_mmvPct(m.siguiente.pct)+'.'
+     +(sm.otroMes?' El resto de la semana ya es de '+sm.otroMes+': su cifra sale con el primer dato del mes.':''));
+   }
   }
  }
  return out.length?['Cómo va '+mesTxt+':',...out]:[];
+}
+// ── Marcas Verdes de la semana (07/12/2026, coordinación) ───
+// Pura. Lo que falta para el siguiente tramo, repartido a partes iguales entre los días
+// abiertos del mes que quedan después de la lectura, por los días abiertos de la semana
+// que empieza el lunes «ini». Solo con datos del mismo mes de la lectura: los días de la
+// semana que caen en el mes siguiente no se calculan (todavía no hay lectura de ese mes).
+// abiertos: fechas ISO abiertas del mes (calendario de la tienda, sin domingos ni festivos).
+function psMmvSemana(falta,abiertos,lectura,ini){
+ if(!(falta>0)||!lectura||!ini||!Array.isArray(abiertos)) return null;
+ const fin=_dateISO(new Date(new Date(ini+'T12:00:00').getTime()+5*86400000));
+ const mes=lectura.slice(0,7);
+ const quedan=abiertos.filter(f=>f.slice(0,7)===mes&&f>lectura).sort();
+ const semana=quedan.filter(f=>f>=ini&&f<=fin);
+ if(!quedan.length||!semana.length) return null;
+ const sig=fin.slice(0,7)!==mes?String(_omNombreMes(fin.slice(0,7))).split(' de ')[0].toLowerCase():null;
+ return {importe:Math.ceil(falta/quedan.length*semana.length),dias:semana.length,quedan:quedan.length,
+  desde:semana[0],hasta:semana[semana.length-1],otroMes:sig};
 }
 // Datos del mes hasta el sábado de la semana cerrada (suma de días, nunca la fila mes).
 function psDatosMesCierre(tienda,semanaInicio){
@@ -5137,8 +5226,17 @@ function psDatosMesCierre(tienda,semanaInicio){
  if(d) d=_applyWeeklyKpiFallback({...d},tienda,hasta);
  const mvObj=_mvRefFor(tienda,ini);
  const t=d?mmvTramoDe({...d,mvLYTarget:mvObj},mes,{ventaHasta:[_mmvVentaHasta(tienda,mes),hasta].filter(Boolean).sort()[0]||null}):null;
+ // Marcas Verdes de la semana que empieza (lunes siguiente a la semana cerrada).
+ let semana=null;
+ if(t&&t.siguiente&&t.fecha&&typeof omRepartosMes==='function'){
+  try{
+   const rep=omRepartosMes(mes).get(tienda);
+   const lun=new Date(semanaInicio+'T12:00:00'); lun.setDate(lun.getDate()+7);
+   if(rep&&rep.dias) semana=psMmvSemana(t.siguiente.falta,rep.dias.filter(x=>x.abierto).map(x=>x.fecha),t.fecha,_dateISO(lun));
+  }catch(e){ _faroLog('warn','psDatosMesCierre Marcas Verdes semana',e); semana=null; }
+ }
  return {mes,ventaObj:o?Number(o.valor_objetivo):null,venta:d&&_historyValid(d.sales)?Number(d.sales):null,
-  mmv:mvObj>0?(t?{obj:mvObj,cy:t.cy,fecha:t.fecha,ratio:t.ratio,siguiente:t.siguiente,mvPct:(d&&_historyValid(d.mv))?Number(d.mv):null}:{obj:mvObj,cy:null}):null,
+  mmv:mvObj>0?(t?{obj:mvObj,cy:t.cy,fecha:t.fecha,ratio:t.ratio,siguiente:t.siguiente,mvPct:(d&&_historyValid(d.mv))?Number(d.mv):null,semana}:{obj:mvObj,cy:null}):null,
   fechaPalancas:(d&&d.weeklyKpiDate)?String(d.weeklyKpiDate).slice(0,10):null};
 }
 function psTextoObjetivos(tienda,semana,cache){
@@ -8863,6 +8961,12 @@ function _rtMmv(x){
    mmv={ok:t.base>=10,pre:_eur0(t.cy)+' de '+_eur0(o)+' del mismo mes del año pasado, ',col:_rapportDifEur(t.cy-o)+' ('+fmt(t.evolucion)+')',
     post:'. Tramo del '+_mmvPct(t.total)+_mmvExtrasTxt(t)+', '+_mmvEstadoTxt(t)+'. '+(t.siguiente?'Para el '+_mmvPct(t.siguiente.pct)+' faltan '+_eur0(Math.ceil(t.siguiente.falta))+'.':'Ya están en el tramo máximo.')+(t.fecha?' Dato al '+_promoResFecha(t.fecha)+'.':''),
     v:t.evolucion,corto:_eur0(t.cy)+' de '+_eur0(o)+', tramo del '+_mmvPct(t.total)+(t.siguiente?'; para el '+_mmvPct(t.siguiente.pct)+' faltan '+_eur0(Math.ceil(t.siguiente.falta)):'')};
+   const sm=x.semana;
+   if(sm&&sm.importe>0&&t.siguiente){
+    const dd=f=>f.slice(8,10)+'/'+f.slice(5,7), txt='Esta semana: '+_eur0(sm.importe)+' ('+dd(sm.desde)+(sm.hasta!==sm.desde?'–'+dd(sm.hasta):'')+', '+sm.dias+(sm.dias===1?' día abierto':' días abiertos')+') para ir a por el '+_mmvPct(t.siguiente.pct)+'.'
+     +(sm.otroMes?' El resto de la semana ya es de '+sm.otroMes+'.':'');
+    mmv.post+=' '+txt; mmv.corto+='. '+txt.replace(/\.$/,''); mmv.semana=sm;
+   }
   }
  }
  return mmv;
@@ -9202,7 +9306,7 @@ async function modalCorreoPreparar(copiar){
  const filas=(historicalRowsCache||[]).filter(r=>r.tienda===s.id);
  const datos={s,d,etiqueta,modo,fecha:it.date||null,mes,om,evol:_rapportEvolFicha(),obs:modalCorreoObs,hoy:_dateISO(new Date()),
   estado:_correoFichaEstado(filas,desde,hasta),objetivo,promos:_correoFichaPromos(s.id,desde,hasta),firma:currentUser||'',
-  focoTienda,focoPlan,incidencias:(typeof _incDelPeriodo==='function'?_incDelPeriodo(incidencias,[s.id],desde,hasta,'tienda',(latestHistoryDate&&hasta>=latestHistoryDate)?_dateISO(new Date()):null):[]),mmv:_mmvFichaDatos(s.id,d,_modalMesDe(it),modo),club:_clubPenetracion(s.id,hasta,typeof fidDatos!=='undefined'?fidDatos:[])};
+  focoTienda,focoPlan,incidencias:(typeof _incDelPeriodo==='function'?_incDelPeriodo(incidencias,[s.id],desde,hasta,'tienda',(latestHistoryDate&&hasta>=latestHistoryDate)?_dateISO(new Date()):null):[]),mmv:_mmvFichaDatos(s.id,d,_modalMesDe(it),modo,hasta),club:_clubPenetracion(s.id,hasta,typeof fidDatos!=='undefined'?fidDatos:[])};
  modalCorreoDatos=datos;
  const html=_correoFichaHtml(datos);
  w.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px">'
@@ -19101,8 +19205,10 @@ async function odRecargar(){
  try{
   const d=new Date(); d.setDate(d.getDate()-45);
   // Sin filtro por usuario: qué filas se pueden leer lo decide Supabase (RLS).
-  const r=await sb.from('objetivos_semanales_faro').select('*')
-   .eq('tipo_objetivo','VENTA').eq('categoria',OD_CATEGORIA).gte('semana_inicio',_dateISO(d));
+  // Paginado: con las 43 tiendas (admin y gerencia) son más de 1.000 filas.
+  const r=await _faroLeerTodasLasFilas(()=>sb.from('objetivos_semanales_faro').select('*')
+   .eq('tipo_objetivo','VENTA').eq('categoria',OD_CATEGORIA).gte('semana_inicio',_dateISO(d))
+   .order('semana_inicio',{ascending:true}).order('tienda',{ascending:true}).order('id',{ascending:true}));
   if(r.error) throw r.error;
   odObjetivos=_odUnicos((r.data||[]).map(psNormalizaFilaBD));
  }catch(e){ _faroLog('warn','odRecargar',e); }
@@ -19398,12 +19504,21 @@ function _cierreMenosDias(iso,n){ const d=new Date(iso+'T12:00:00'); d.setDate(d
 // sale aunque no haya lectura, para que la tienda sepa a qué cifra va.
 // Los +0,5 de facturación y ticket medio se miden sobre el mes: en una semana o
 // un día se da solo el tramo base, porque la venta que hay es la del periodo.
-function _mmvFichaDatos(storeId,d,mes,modo){
+function _mmvFichaDatos(storeId,d,mes,modo,hasta){
  if(!mes) return null;
  const obj=_historyValid(d&&d.mvLYTarget)?Number(d.mvLYTarget):_mvRefFor(storeId,mes+'-01');
  if(!(obj>0)) return null;
  const tramo=d?mmvTramoDe({...d,mvLYTarget:obj},mes,modo==='month'?{ventaHasta:_mmvVentaHasta(storeId,mes)}:{sinExtras:true}):null;
- return {obj,tramo,mes};
+ // Marcas Verdes de la semana siguiente (07/12/2026): la misma cifra que el mensaje del lunes.
+ let semana=null;
+ if(modo==='week'&&hasta&&tramo&&tramo.siguiente&&tramo.fecha&&typeof psMmvSemana==='function'&&typeof omRepartosMes==='function'){
+  try{
+   const h=new Date(String(hasta).slice(0,10)+'T12:00:00'); h.setDate(h.getDate()+((8-h.getDay())%7||7));
+   const repM=omRepartosMes(mes).get(storeId);
+   if(repM&&repM.dias) semana=psMmvSemana(tramo.siguiente.falta,repM.dias.filter(x=>x.abierto).map(x=>x.fecha),tramo.fecha,_dateISO(h));
+  }catch(e){ _faroLog('warn','_mmvFichaDatos semana',e); semana=null; }
+ }
+ return {obj,tramo,mes,semana};
 }
 // El mes que se mira en la ficha: el del final del periodo elegido.
 function _modalMesDe(it){ const f=it&&(it.date||it.end||it.start); return f?String(f).slice(0,7):null; }
@@ -22199,7 +22314,10 @@ async function renderFamiliasArea(){
  body.innerHTML='<p style="font-size:13px;color:var(--ink-soft)">Cargando las familias…</p>';
  try{
   const ids=stores.map(s=>s.id);
-  const r=await sb.from('ventas_division_faro').select('tienda,division,fecha_inicio,fecha_fin,ventas,ventas_ly,updated_at').eq('periodo','MES').in('tienda',ids);
+  // Paginado: con todas las tiendas y varios meses se pasa de 1.000 filas.
+  const r=await _faroLeerTodasLasFilas(()=>sb.from('ventas_division_faro').select('tienda,division,fecha_inicio,fecha_fin,ventas,ventas_ly,updated_at')
+   .eq('periodo','MES').in('tienda',ids)
+   .order('fecha_inicio',{ascending:true}).order('tienda',{ascending:true}).order('id',{ascending:true}));
   if(r.error) throw r.error;
   famMeses=[...new Set((r.data||[]).map(f=>String(f.fecha_inicio).slice(0,10)+'|'+String(f.fecha_fin).slice(0,10)))].sort().reverse();
   if(!famMeses.length){ if(sel) sel.innerHTML=''; body.innerHTML='<p style="font-size:13px;color:var(--ink-soft)">Todavía no hay ventas por familia de tus tiendas (Ficheros → «Ventas por división»).</p>'; return; }
@@ -25019,8 +25137,8 @@ const VIS_REGLAS_DEFECTO={
  // SEGUIMIENTO
  semanasNegativasPrevias:2, // semanas negativas antes de una semana positiva para hablar de «mejora reciente»
  // CALENDARIO
- visitasPorDia:1,
- diasCalendario:5           // lunes a viernes
+ visitasPorDia:1,           // orienta la propuesta automática; a mano se pueden poner más
+ diasCalendario:6           // lunes a sábado (07/12/2026; antes lunes a viernes)
 };
 const VIS_PRIORIDADES=['alta','media','seguimiento','mantenimiento'];
 const VIS_ETIQUETA={alta:'Alta',media:'Media',seguimiento:'Seguimiento',mantenimiento:'Mantenimiento',sin_datos:'Sin datos suficientes'};
@@ -25149,30 +25267,36 @@ function _visEvaluaTienda(t,reglas){
 
 // Propuesta para la semana siguiente a la analizada: lunes a viernes, una visita por día
 // en orden de prioridad. Las tiendas que no caben quedan «sin fecha»; no se visitan todas.
-function _visPropuesta(evaluaciones,lunesAnalizado,completa,reglas,ahora){
+// 07/12/2026: los festivos (RD_FESTIVOS, o la lista que se pase) salen marcados en el
+// calendario y la propuesta automática no pone visitas en ellos; a mano sí se puede.
+function _visPropuesta(evaluaciones,lunesAnalizado,completa,reglas,ahora,festivos){
  const R=_visReglas(reglas);
  const lunes=_visSumaDias(lunesAnalizado,7);
  const dias=[...Array(Math.max(1,Math.min(6,R.diasCalendario))).keys()].map(i=>_visSumaDias(lunes,i));
+ const fest=(Array.isArray(festivos)?festivos
+  :(typeof RD_FESTIVOS==='undefined'?[]:dias.filter(d=>(RD_FESTIVOS[d.slice(5,7)]||[]).includes(Number(d.slice(8,10))))))
+  .filter(d=>dias.includes(d));
  const orden=evaluaciones.filter(e=>e.prioridad!=='sin_datos')
   .sort((a,b)=>VIS_PRIORIDADES.indexOf(a.prioridad)-VIS_PRIORIDADES.indexOf(b.prioridad)||b.puntos-a.puntos||a.tienda.localeCompare(b.tienda));
- const huecos=dias.flatMap(d=>Array(Math.max(1,R.visitasPorDia)).fill(d));
+ const huecos=dias.filter(d=>!fest.includes(d)).flatMap(d=>Array(Math.max(1,R.visitasPorDia)).fill(d));
  const visitas=orden.map((e,i)=>({id:'v_'+e.tienda+'_'+lunes,tienda:e.tienda,nombre:e.nombre,prioridad:e.prioridad,motivo:e.motivo,
   datos:e.datos,fecha:huecos[i]||null,estado:'propuesta',objetivo:'',resultado:'',proximoSeguimiento:null,motivoCambio:'',manual:false,historial:[]}));
- return {semanaAnalizada:lunesAnalizado,semanaPropuesta:lunes,dias,generada:ahora||new Date().toISOString(),
+ return {semanaAnalizada:lunesAnalizado,semanaPropuesta:lunes,dias,festivos:fest,generada:ahora||new Date().toISOString(),
   version:1,definitiva:!!completa,revisadaPor:null,revisadaEn:null,visitas,
   sinDatos:evaluaciones.filter(e=>e.prioridad==='sin_datos').map(e=>e.tienda)};
 }
 
 // ── Cambios en el calendario (puros: devuelven una copia) ──
+// 07/12/2026: se puede planificar aunque los datos de la semana estén incompletos; lo
+// decidido a mano se conserva cuando llegan los datos (_visRegenera).
 function _visEditable(cal,permiso){
  if(!permiso||!permiso.editar) throw new Error('Tu rol puede consultar el calendario, pero no cambiarlo.');
- if(!cal.definitiva) throw new Error('La propuesta es provisional (datos pendientes): no se puede editar hasta que la semana esté completa.');
 }
 function _visCambia(cal,id,permiso,cambio,accion,motivo,quien,ahora){
  _visEditable(cal,permiso);
  const visitas=cal.visitas.map(v=>{
   if(v.id!==id) return v;
-  const nueva={...v,...cambio};
+  const nueva={...v,...cambio,decidida:true};
   return {...nueva,historial:[...v.historial,{accion,cuando:ahora||new Date().toISOString(),quien:quien||'',
    de:{fecha:v.fecha,estado:v.estado},a:{fecha:nueva.fecha,estado:nueva.estado},motivo:motivo||''}]};
  });
@@ -25195,11 +25319,28 @@ function visRealizada(cal,id,resultado,proximo,permiso,quien,ahora){
  return _visCambia(cal,id,permiso,{estado:'realizada',resultado:r,proximoSeguimiento:proximo||null},'marcar realizada','',quien,ahora);
 }
 function visObjetivo(cal,id,texto,permiso,quien,ahora){ return _visCambia(cal,id,permiso,{objetivo:_visTextoPermitido(texto)},'objetivo','',quien,ahora); }
+// Cambiar de día con el desplegable (07/12/2026): sin escribir fechas ni motivo. Solo los
+// días del calendario (los festivos también, si el coordinador trabaja ese día) o sin fecha.
+function visMoverDia(cal,id,fecha,permiso,quien,ahora){
+ _visEditable(cal,permiso);
+ const f=fecha||null;
+ if(f&&!(cal.dias||[]).includes(f)) throw new Error('Elige un día de la semana del calendario.');
+ const v=(cal.visitas||[]).find(x=>x.id===id);
+ if(!v) throw new Error('No encuentro esa visita.');
+ return _visCambia(cal,id,permiso,{fecha:f,estado:v.estado==='realizada'?'realizada':'confirmada'},'cambiar día','',quien,ahora);
+}
+// Añadir a mano (07/12/2026): si la tienda ya está en el calendario, se mueve al día
+// elegido (y se recupera si estaba aplazada o descartada); no se duplica.
 function visAnadirManual(cal,tienda,nombre,fecha,motivo,permiso,tiendasArea,quien,ahora){
  _visEditable(cal,permiso);
  if(!(tiendasArea||[]).includes(tienda)) throw new Error('Solo puedes añadir tiendas de tu área.');
  const m=_visMotivoObligatorio(motivo,'añadir la tienda');
- const n=cal.visitas.filter(v=>v.tienda===tienda).length;
+ if(fecha&&!(cal.dias||[]).includes(fecha)) throw new Error('Elige un día de la semana del calendario.');
+ const ya=(cal.visitas||[]).filter(v=>v.tienda===tienda);
+ const existente=ya.find(v=>v.estado!=='descartada'&&v.estado!=='aplazada')||ya[0];
+ if(existente) return _visCambia(cal,existente.id,permiso,
+  {fecha:fecha||null,estado:existente.estado==='realizada'?'realizada':'confirmada',motivoCambio:m},'añadir a mano (ya estaba)',m,quien,ahora);
+ const n=ya.length;
  const v={id:'v_'+tienda+'_'+cal.semanaPropuesta+'_m'+(n+1),tienda,nombre:nombre||tienda,prioridad:'manual',motivo:'Añadida a mano: '+m,datos:{},
   fecha:fecha||null,estado:'confirmada',objetivo:'',resultado:'',proximoSeguimiento:null,motivoCambio:m,manual:true,
   historial:[{accion:'añadir',cuando:ahora||new Date().toISOString(),quien:quien||'',de:null,a:{fecha:fecha||null,estado:'confirmada'},motivo:m}]};
@@ -25210,12 +25351,20 @@ function visRevisar(cal,permiso,quien,ahora){
  return {...cal,revisadaPor:quien||'',revisadaEn:ahora||new Date().toISOString()};
 }
 // Nueva versión con datos nuevos: conserva lo que la persona ya decidió en cada tienda.
+// 07/12/2026: una visita decidida a mano (añadida, movida de día, confirmada, aplazada,
+// descartada o realizada) se conserva tal cual, aunque la recomendación nueva ya no la
+// traiga; solo se rehacen las recomendaciones de FARO que nadie ha tocado, y nunca se
+// repite una tienda que ya tiene una decisión.
 function _visRegenera(anterior,nueva){
  if(!anterior) return nueva;
+ const decidida=v=>!!(v.manual||v.decidida||v.estado!=='propuesta');
  const previas=new Map(anterior.visitas.map(v=>[v.id,v]));
- const conservadas=nueva.visitas.map(v=>{ const p=previas.get(v.id); return p&&p.estado!=='propuesta'?{...v,...p,motivo:v.motivo,datos:v.datos,prioridad:v.prioridad}:v; });
- const manuales=anterior.visitas.filter(v=>v.manual);
- return {...nueva,version:(anterior.version||1)+1,visitas:[...conservadas,...manuales],revisadaPor:null,revisadaEn:null};
+ const conservadas=nueva.visitas.map(v=>{ const p=previas.get(v.id); return p&&decidida(p)?p:v; });
+ const ids=new Set(nueva.visitas.map(v=>v.id));
+ const otras=anterior.visitas.filter(v=>decidida(v)&&!ids.has(v.id));
+ const conDecision=new Set([...conservadas,...otras].filter(decidida).map(v=>v.tienda));
+ const visitas=[...conservadas.filter(v=>decidida(v)||!conDecision.has(v.tienda)),...otras];
+ return {...nueva,version:(anterior.version||1)+1,visitas,revisadaPor:null,revisadaEn:null};
 }
 
 // ── Mensaje para dirección (10/11/2026, coordinación) ─────────────
@@ -25236,7 +25385,7 @@ function _visMotivoCorto(m){
 function _visMensajeDirector(cal,evaluaciones,lunesAnalizado,firma){
  const ev=new Map((evaluaciones||[]).map(e=>[e.tienda,e]));
  const lunesProp=cal.semanaPropuesta;
- const asunto='Planificación de visitas · semana '+_isoWeek(lunesProp)+' ('+_visFechaES(lunesProp).slice(0,5)+' al '+_visFechaES(_visSumaDias(lunesProp,4)).slice(0,5)+')';
+ const asunto='Planificación de visitas · semana '+_isoWeek(lunesProp)+' ('+_visFechaES(lunesProp).slice(0,5)+' al '+_visFechaES((cal.dias||[]).at(-1)||_visSumaDias(lunesProp,5)).slice(0,5)+')';
  const L=[];
  L.push('Hola,','');
  L.push('Te paso la planificación de visitas de la semana '+_isoWeek(lunesProp)+' a mis tiendas, ordenada por urgencia. '
@@ -25267,10 +25416,10 @@ function _visMensajeDirector(cal,evaluaciones,lunesAnalizado,firma){
  L.push('','CALENDARIO');
  for(const d of cal.dias||[]){
   const ese=conFecha.filter(v=>v.fecha===d).map(v=>v.tienda);
-  L.push('- '+_visDiaTexto(d).charAt(0).toUpperCase()+_visDiaTexto(d).slice(1)+': '+(ese.length?ese.join(', '):'sin visita'));
+  L.push('- '+_visDiaTexto(d).charAt(0).toUpperCase()+_visDiaTexto(d).slice(1)+((cal.festivos||[]).includes(d)?' (festivo)':'')+': '+(ese.length?ese.join(', '):'sin visita'));
  }
  const sinFecha=vivas.filter(v=>!v.fecha||!(cal.dias||[]).includes(v.fecha)).map(v=>v.tienda);
- if(sinFecha.length) L.push('- Sin fecha esta semana: '+sinFecha.join(', '));
+ if(sinFecha.length) L.push('- Sin planificar esta semana: '+sinFecha.join(', '));
  const aplazadas=(cal.visitas||[]).filter(v=>v.estado==='aplazada');
  const descartadas=(cal.visitas||[]).filter(v=>v.estado==='descartada');
  if(aplazadas.length) L.push('- Aplazadas: '+aplazadas.map(v=>v.tienda+(v.motivoCambio?' ('+v.motivoCambio+')':'')).join('; '));
@@ -26174,8 +26323,16 @@ async function renderVisitas(){
  const a=_visAnalisis({filas:historicalRowsCache,tiendas:(stores||[]).map(s=>({id:s.id,name:s.name})),lunes,hoy,filasFid,filasObj,reglas,pendientes});
  const clave=_visClaveCal(a.propuesta.semanaPropuesta);
  let cal=_visLeerLocal(clave);
- if(a.completa&&(!cal||!cal.definitiva)){ cal=_visRegenera(cal,a.propuesta); _visGuardarLocal(clave,cal); }
- else if(!a.completa) cal=a.propuesta;   // provisional: se ve, no se guarda
+ // 07/12/2026: el calendario se guarda también con datos pendientes, para poder planificar.
+ // Se rehace (conservando todo lo decidido a mano) si la recomendación de FARO cambia
+ // mientras es provisional, cuando la semana se completa o si cambian los días del
+ // calendario (calendarios guardados de lunes a viernes pasan a lunes a sábado).
+ const firma=a.propuesta.visitas.map(v=>v.tienda+':'+v.prioridad+':'+(v.fecha||'')).join('|')+'#'+a.completa;
+ const otrosDias=cal&&(cal.dias||[]).join()!==a.propuesta.dias.join();
+ if(!cal||otrosDias||(!cal.definitiva&&(a.completa||cal.firma!==firma))){
+  cal={..._visRegenera(cal,a.propuesta),firma};
+  _visGuardarLocal(clave,cal);
+ }
  visEstado={lunes,analisis:a,calendario:cal,clave,reglas};
  _visPinta();
 }
@@ -26184,40 +26341,57 @@ function _visPinta(){
  const out=document.getElementById('visSalida');
  const {analisis:a,calendario:cal}=visEstado;
  if(!out||!a||!cal) return;
- const p=_visPermiso(), edita=p.editar&&cal.definitiva;
+ const p=_visPermiso(), edita=p.editar;
  const E=gsEsc;
  const faltan=a.estado.filter(e=>!e.completa);
  const aviso=a.completa
-  ?'<div class="vis-aviso ok">Semana completa: todas tus tiendas tienen datos de lunes a sábado. Propuesta definitiva.</div>'
-  :'<div class="vis-aviso pend"><b>Datos pendientes.</b> Vista provisional: no se guarda ni se puede editar, y se regenerará cuando lleguen los datos.'
+  ?'<div class="vis-aviso ok">Semana completa: todas tus tiendas tienen datos de lunes a sábado. Recomendación definitiva.</div>'
+  :'<div class="vis-aviso pend"><b>Datos pendientes.</b> La recomendación de FARO es provisional y se actualizará cuando lleguen los datos. Puedes planificar ya: lo que decidas a mano se conserva.'
    +'<br>'+faltan.map(e=>E(e.tienda)+': '+(e.terminada?'faltan '+e.faltan.map(f=>_visFechaES(f).slice(0,5)).join(', '):'la semana no ha terminado')).join(' · ')+'</div>';
  const cab='<div class="vis-meta">Semana analizada: <b>'+_isoWeek(a.lunes)+'</b> (del '+_visFechaES(a.lunes)+' al '+_visFechaES(_visSumaDias(a.lunes,5))+')'
   +' · Propuesta para la semana '+_isoWeek(cal.semanaPropuesta)+' · Versión '+cal.version+' · Generada '+E(new Date(cal.generada).toLocaleString('es-ES'))
   +(cal.revisadaPor?' · Revisada por '+E(cal.revisadaPor)+' el '+E(new Date(cal.revisadaEn).toLocaleString('es-ES')):' · Sin revisar')
   +(p.editar?'':' · <b>Solo consulta</b>')+'</div>';
  const pri=x=>'<span class="vis-pri vis-'+E(x)+'">'+E(VIS_ETIQUETA[x]||'Manual')+'</span>';
- const recom='<h3 class="vis-h">Tiendas analizadas</h3><div style="overflow:auto"><table class="vis-tabla"><thead><tr><th>Tienda</th><th>Prioridad</th><th>Motivo</th></tr></thead><tbody>'
+ const recom='<h3 class="vis-h">Visitas recomendadas por FARO <span class="vis-nota" style="font-weight:400">· análisis de la semana; en el calendario salen como «Recomendada por FARO» hasta que las confirmes o las muevas</span></h3><div style="overflow:auto"><table class="vis-tabla"><thead><tr><th>Tienda</th><th>Prioridad</th><th>Motivo</th></tr></thead><tbody>'
   +a.evaluaciones.slice().sort((x,y)=>(VIS_PRIORIDADES.indexOf(x.prioridad)+1||9)-(VIS_PRIORIDADES.indexOf(y.prioridad)+1||9)||y.puntos-x.puntos)
    .map(e=>'<tr><td><b>'+E(e.tienda)+'</b> '+E(e.nombre)+'</td><td>'+pri(e.prioridad)+'</td><td>'+E(e.motivo)+'</td></tr>').join('')+'</tbody></table></div>';
  const btn=(id,acc,txt)=>edita?'<button class="btn btn-g vis-b" onclick="visAccion(\''+E(id)+'\',\''+acc+'\')">'+txt+'</button>':'';
+ const nombreDia=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+ const fest=cal.festivos||[];
+ const etiquetaDia=(d,i)=>nombreDia[i]+' '+_visFechaES(d).slice(0,5)+(fest.includes(d)?' (festivo)':'');
+ // Desplegable para cambiar de día (07/12/2026): sin escribir fechas.
+ const mover=v=>edita?'<select class="vis-sel" onchange="visMoverA(\''+E(v.id)+'\',this.value)"><option value="">Mover a…</option>'
+  +cal.dias.map((d,i)=>'<option value="'+d+'"'+(v.fecha===d&&v.estado!=='aplazada'&&v.estado!=='descartada'?' disabled':'')+'>'+etiquetaDia(d,i)+'</option>').join('')
+  +'<option value="__sin">Sin fecha</option></select>':'';
+ const estadoTxt=v=>v.estado==='propuesta'?'Recomendada por FARO (sin confirmar)':VIS_ESTADOS[v.estado];
  const tarjeta=v=>'<div class="vis-card vis-est-'+E(v.estado)+'"><div><b>'+E(v.tienda)+'</b> '+E(v.nombre)+' '+pri(v.prioridad)+'</div>'
-  +'<div class="vis-est">'+E(VIS_ESTADOS[v.estado])+(v.motivoCambio?' · '+E(v.motivoCambio):'')+'</div>'
+  +'<div class="vis-est">'+E(estadoTxt(v))+(v.motivoCambio?' · '+E(v.motivoCambio):'')+'</div>'
   +'<div class="vis-mot">'+E(v.motivo)+'</div>'
   +(v.objetivo?'<div><b>Objetivo:</b> '+E(v.objetivo)+'</div>':'')
   +(v.resultado?'<div><b>Resultado:</b> '+E(v.resultado)+'</div>':'')
   +(v.proximoSeguimiento?'<div><b>Próximo seguimiento:</b> '+_visFechaES(v.proximoSeguimiento)+'</div>':'')
-  +'<div class="vis-acc">'+(v.estado==='propuesta'?btn(v.id,'confirmar','Confirmar'):'')+btn(v.id,'fecha','Cambiar fecha')+btn(v.id,'aplazar','Aplazar')
-  +btn(v.id,'descartar','Descartar')+btn(v.id,'objetivo','Objetivo')+btn(v.id,'realizada','Realizada')+'</div></div>';
- const nombreDia=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  +'<div class="vis-acc">'+(v.estado==='propuesta'?btn(v.id,'confirmar','Confirmar'):'')+mover(v)+(v.estado!=='aplazada'?btn(v.id,'aplazar','Aplazar'):'')
+  +(v.estado!=='descartada'?btn(v.id,'descartar','Descartar'):'')+btn(v.id,'objetivo','Objetivo')+btn(v.id,'realizada','Realizada')+'</div></div>';
  const activas=v=>v.estado!=='descartada'&&v.estado!=='aplazada';
- const cal5='<h3 class="vis-h">Calendario</h3><div class="vis-cal">'+cal.dias.map((d,i)=>'<div class="vis-dia"><div class="vis-dia-t">'+nombreDia[i]+' '+_visFechaES(d).slice(0,5)+'</div>'
-   +(cal.visitas.filter(v=>v.fecha===d&&activas(v)).map(tarjeta).join('')||'<div class="vis-vacio">Sin visita</div>')+'</div>').join('')+'</div>';
- const fuera=cal.visitas.filter(v=>!activas(v)||!v.fecha||!cal.dias.includes(v.fecha));
- const resto=fuera.length?'<h3 class="vis-h">Sin fecha, aplazadas o descartadas</h3><div class="vis-lista">'+fuera.map(tarjeta).join('')+'</div>':'';
+ const enDia=v=>activas(v)&&v.fecha&&cal.dias.includes(v.fecha);
+ // En cada día, primero lo planificado y después lo que recomienda FARO sin confirmar.
+ const ordenDia=v=>(v.estado==='propuesta'?1:0);
+ const cal5='<h3 class="vis-h">Calendario</h3><div class="vis-cal">'+cal.dias.map((d,i)=>'<div class="vis-dia'+(fest.includes(d)?' vis-dia-fest':'')+'"><div class="vis-dia-t">'+etiquetaDia(d,i)+'</div>'
+   +(cal.visitas.filter(v=>enDia(v)&&v.fecha===d).sort((x,y)=>ordenDia(x)-ordenDia(y)).map(tarjeta).join('')||'<div class="vis-vacio">'+(fest.includes(d)?'Festivo: FARO no propone visitas':'Sin visita')+'</div>')+'</div>').join('')+'</div>';
+ const sinPlan=cal.visitas.filter(v=>activas(v)&&!enDia(v));
+ const aplazadas=cal.visitas.filter(v=>v.estado==='aplazada'), descartadas=cal.visitas.filter(v=>v.estado==='descartada');
+ const lista=(tit,nota,l)=>l.length?'<h3 class="vis-h">'+tit+' <span class="vis-nota" style="font-weight:400">· '+nota+'</span></h3><div class="vis-lista">'+l.map(tarjeta).join('')+'</div>':'';
+ const resto=lista('Tiendas sin planificar','no caben en la propuesta automática o están sin fecha; usa «Mover a…» para ponerlas en un día',sinPlan)
+  +lista('Visitas aplazadas','se pueden volver a poner en un día con «Mover a…»',aplazadas)
+  +lista('Visitas descartadas','no se visitan esta semana',descartadas);
+ const nPlan=cal.visitas.filter(v=>enDia(v)&&v.estado!=='propuesta').length, nRec=cal.visitas.filter(v=>enDia(v)&&v.estado==='propuesta').length;
+ const cuenta='<div class="vis-meta">Planificadas: <b>'+nPlan+'</b> · Recomendadas por FARO sin confirmar: <b>'+nRec+'</b> · Sin planificar: <b>'+sinPlan.length+'</b> · Aplazadas: <b>'+aplazadas.length+'</b> · Descartadas: <b>'+descartadas.length+'</b></div>';
  const opciones=(stores||[]).map(s=>'<option value="'+E(s.id)+'">'+E(s.id+' '+s.name)+'</option>').join('');
  const anadir=edita?'<div class="vis-anadir"><b>Añadir tienda a mano</b> <select id="visManTienda">'+opciones+'</select>'
-  +' <select id="visManDia"><option value="">Sin fecha</option>'+cal.dias.map((d,i)=>'<option value="'+d+'">'+nombreDia[i]+' '+_visFechaES(d).slice(0,5)+'</option>').join('')+'</select>'
+  +' <select id="visManDia"><option value="">Elige el día…</option>'+cal.dias.map((d,i)=>'<option value="'+d+'">'+etiquetaDia(d,i)+'</option>').join('')+'<option value="__sin">Sin fecha</option></select>'
   +' <input id="visManMotivo" placeholder="Motivo" style="min-width:220px"> <button class="btn btn-g vis-b" onclick="visAnadir()">Añadir</button>'
+  +' <span class="vis-nota" style="margin:0">Si la tienda ya está en el calendario, se mueve a ese día: no se duplica.</span>'
   +' <button class="btn btn-p vis-b" onclick="visMarcarRevisada()">Marcar propuesta como revisada</button></div>':'';
  const R=_visReglas(visEstado.reglas);
  const reglasHtml='<details class="vis-reglas"><summary>Reglas de prioridad (configurables)</summary><p class="vis-nota">Valores por defecto documentados en VIS_REGLAS_DEFECTO. Los cambios se guardan solo en este navegador.</p>'
@@ -26233,7 +26407,7 @@ function _visPinta(){
   +'<p>Seguimiento para el mes siguiente: '+E(rm.seguimientoSiguienteMes.join(', ')||'ninguno')+'</p></details>';
  const correo='<div class="vis-anadir"><button class="btn btn-p vis-b" onclick="visMensajeDirector()">Generar correo para dirección</button>'
   +'<span class="vis-nota" style="margin:0">Con el calendario tal como está ahora, incluidos los cambios hechos a mano.</span></div><div id="visCorreo"></div>';
- out.innerHTML=aviso+cab+correo+recom+cal5+resto+anadir+reglasHtml+resumen
+ out.innerHTML=aviso+cab+correo+recom+cuenta+cal5+resto+anadir+reglasHtml+resumen
   +'<p class="vis-nota">Solo cifras comerciales de FARO (venta, tickets, ticket medio, unidades por ticket, Club y objetivo). Sin datos de personas ni de NEXO. La evolución de una tienda no demuestra el efecto de una visita.</p>';
 }
 
@@ -26256,9 +26430,15 @@ function visAccion(id,acc){
  if(acc==='realizada'){ const r=prompt('Resultado de la visita (comercial, sin datos de personas):',v.resultado||''); if(r===null) return; const s=prompt('Próximo seguimiento (AAAA-MM-DD, vacío si no hace falta):',v.proximoSeguimiento||''); if(s===null) return; return _visAplica(c=>visRealizada(c,id,r,s.trim()||null,p,q)); }
 }
 function visAnadir(){
- const t=document.getElementById('visManTienda').value, d=document.getElementById('visManDia').value||null, m=document.getElementById('visManMotivo').value;
+ const t=document.getElementById('visManTienda').value, dia=document.getElementById('visManDia').value, m=document.getElementById('visManMotivo').value;
+ if(!dia){ alert('Elige el día de la visita, o «Sin fecha» si todavía no lo sabes.'); return; }
+ const d=dia==='__sin'?null:dia;
  const s=(stores||[]).find(x=>x.id===t);
  _visAplica(c=>visAnadirManual(c,t,s?s.name:t,d,m,_visPermiso(),(stores||[]).map(x=>x.id),currentUser||''));
+}
+function visMoverA(id,valor){
+ if(!valor) return;
+ _visAplica(c=>visMoverDia(c,id,valor==='__sin'?null:valor,_visPermiso(),currentUser||''));
 }
 function visMarcarRevisada(){ _visAplica(c=>visRevisar(c,_visPermiso(),currentUser||'')); }
 function visMensajeDirector(){
@@ -26573,6 +26753,486 @@ async function doLogout(){
 
 // ─── 20. ARRANQUE ──────────────────────────────────────────
 initAuth();
+
+// ─── COMUNICACIONES DE GERENCIA (módulo aparte, 07/12/2026) ───
+// Documentos para consultar y descargar (nota semanal, parrillas, KPI de cierre). No toca las cargas de datos
+// ni los cálculos: tabla propia (documentos_faro), bucket privado propio y permisos en Supabase (RLS).
+const COM_BUCKET='comunicaciones-gerencia';
+const COM_MAX_BYTES=20*1024*1024;
+const COM_TIPOS={pdf:{mime:'application/pdf',firma:[0x25,0x50,0x44,0x46],etiqueta:'PDF',clase:'pdf',verEnNavegador:true},xlsx:{mime:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',firma:[0x50,0x4B,0x03,0x04],etiqueta:'XLS',clase:'xls'},xls:{mime:'application/vnd.ms-excel',firma:[0xD0,0xCF,0x11,0xE0],etiqueta:'XLS',clase:'xls'},docx:{mime:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',firma:[0x50,0x4B,0x03,0x04],etiqueta:'DOC',clase:'doc'},csv:{mime:'text/csv',firma:null,etiqueta:'CSV',clase:'csv'}};
+const COM_MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+let comEstado='sin_cargar';
+let comCats=[];
+let comFilas=[];
+let comAreas=[];
+let comEnsenas=[];
+let comTiendas=[];
+let comFiltro={cat:'',anio:'',mes:'',semana:'',ambito:'',q:'',retirados:false};
+let comAbiertos=new Set();
+let comSubiendo=false;
+
+// Pura: rol de FARO → rol del módulo ('admin', 'visor_global', 'coordinador' o null).
+function comRolDe(rol){
+ const r=String(rol??'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toLowerCase().replace(/[\s-]+/g,'_');
+ if(r==='admin'||r==='visor_global') return r;
+ if(['coordinador','coordinadora','coordinadores','coordinadoras'].includes(r)) return 'coordinador';
+ return null;
+}
+// Pura: escapa texto para pintarlo dentro de HTML.
+function comEsc(s){
+ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+// Pura: extensión en minúsculas.
+function comExt(nombre){
+ const m=/\.([A-Za-z0-9]+)$/.exec(String(nombre||''));
+ return m?m[1].toLowerCase():'';
+}
+// Pura: ¿el nombre es el de una carga de datos de FARO? (eso va en Ficheros, no aquí)
+function comPareceCargaDatos(nombre){
+ return /kpi[\s_-]*tiendas[\s_-]*faro|seguimiento[\s_-]*diario|follow[\s_-]*up|ventas[\s_-]*div|focos?_20\d\d|faro[\s_-]*objetivos|\bmmv\b/i.test(String(nombre||''));
+}
+// Pura: ¿parece un documento de personal? (horarios, nóminas, contratos, bajas…). Eso es de NEXO, no de aquí.
+function comPareceDocPersonal(texto){
+ return /n[oó]minas?|contratos?\b|bajas?[\s_-]*(m[eé]dica|laboral|it)\b|\bit[\s_-]*\d|\bdni\b|\bnie\b|vacaciones|cuadrantes?|turnos?\b|horarios?[\s_-]*(de[\s_-]*)?(personal|equipo|empleados?)|evaluaci[oó]n[\s_-]*(del?[\s_-]*)?desempe[nñ]o|expedientes?[\s_-]*(personal|disciplinario)|sanci[oó]n|despidos?|seguridad[\s_-]*social|\bnexo\b/i.test(comNorm(texto).replace(/_/g,' '));
+}
+// Pura: comprueba un archivo antes de subirlo. cab = primeros bytes (Uint8Array o array).
+function comValidarArchivo(nombre,tamano,cab){
+ const ext=comExt(nombre);
+ if(/^(xlsm|xltm|xlsb|docm|dotm|xlam)$/.test(ext)) return {ok:false,error:'Los archivos con macros no se admiten. Guárdalo como .xlsx o .docx.'};
+ const t=COM_TIPOS[ext];
+ if(!t) return {ok:false,error:'Solo PDF, Excel (.xlsx, .xls), Word (.docx) o CSV.'};
+ if(!(Number(tamano)>0)) return {ok:false,error:'El archivo está vacío.'};
+ if(Number(tamano)>COM_MAX_BYTES) return {ok:false,error:'El archivo pasa de 20 MB.'};
+ const b=Array.from(cab||[]);
+ if(t.firma&&!t.firma.every((x,i)=>b[i]===x)) return {ok:false,error:'El contenido no corresponde a un archivo '+t.etiqueta+' (.'+ext+'). Puede estar dañado o con la extensión cambiada.'};
+ if(ext==='csv'&&b.includes(0)) return {ok:false,error:'El archivo no parece un CSV de texto.'};
+ return {ok:true,ext,mime:t.mime,etiqueta:t.etiqueta,avisoCarga:comPareceCargaDatos(nombre)};
+}
+// Pura: nombre de archivo apto para la ruta del almacenamiento (sin tildes ni símbolos).
+function comNombreSeguro(nombre){
+ const ext=comExt(nombre);
+ let base=String(nombre||'').replace(/\.[A-Za-z0-9]+$/,'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^[._-]+|[._-]+$/g,'');
+ base=(base||'documento').slice(0,80);
+ return ext?base+'.'+ext:base;
+}
+// Pura: ruta del fichero. Cada usuario escribe solo en su carpeta (lo exige la política del bucket).
+function comRuta(uid,documentoId,version,nombre){
+ return 'subidas/'+uid+'/'+documentoId+'/v'+version+'_'+comNombreSeguro(nombre);
+}
+// Pura: lunes de la semana de una fecha AAAA-MM-DD.
+function comLunes(iso){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(iso||''))) return null;
+ const d=new Date(iso+'T12:00:00'); if(isNaN(d)) return null;
+ d.setDate(d.getDate()-((d.getDay()+6)%7));
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+// Pura: lo mismo que decide Supabase (faro_doc_puede_subir). En pantalla solo sirve para enseñar u ocultar botones.
+// tiendas: las tiendas del coordinador (sus tiendas autorizadas). Admin y gerencia, cualquier ámbito.
+function comPuedeSubir(rol,cat,ambito,valor,uid,tiendas){
+ if(!rol||!cat||cat.activa===false||!(cat.puede_subir||[]).includes(rol)) return false;
+ if(rol==='admin'||rol==='visor_global') return ['empresa','ensena','area','tienda'].includes(ambito);
+ if(rol==='coordinador') return (ambito==='area'&&!!uid&&valor===uid)||(ambito==='tienda'&&(tiendas||[]).includes(valor));
+ return false;
+}
+// Pura: una versión nueva la sube quien subió el documento (su versión 1) o el admin, y solo si puede subir en ese ámbito.
+function comPuedeVersionar(rol,cat,doc,uid,tiendas){
+ if(!doc||!comPuedeSubir(rol,cat,doc.ambito,doc.ambito_valor,uid,tiendas)) return false;
+ if(rol==='admin') return true;
+ const v1=(doc.versiones||[doc]).find(v=>v.version===1)||doc;
+ return !!uid&&v1.subido_por===uid;
+}
+// Pura: a quién puede dirigir un documento cada rol, para el desplegable «Para».
+function comAmbitosSubida(rol,uid,ensenas,areas,tiendas){
+ const t=(tiendas||[]).map(x=>['tienda:'+x.tienda,'Tienda '+x.tienda+(x.nombre&&x.nombre!==x.tienda?' · '+x.nombre:'')]);
+ if(rol==='admin'||rol==='visor_global') return [['empresa:todas','Toda la empresa'],...(ensenas||[]).map(e=>['ensena:'+e,'Enseña '+e]),...(areas||[]).map(a=>['area:'+a.id,'Área de '+a.nombre]),...t];
+ if(rol==='coordinador') return [['area:'+uid,'Mi área'],...t];
+ return [];
+}
+// Pura: categorías en las que el rol puede subir algo.
+function comCatsSubibles(rol,cats){
+ return (cats||[]).filter(c=>c.activa!==false&&rol&&(c.puede_subir||[]).includes(rol));
+}
+// Pura: retira la versión quien la subió o el admin, y solo si no está ya retirada.
+function comPuedeRetirar(rol,fila,uid){
+ return !!fila&&!fila.retirado_en&&(rol==='admin'||(!!uid&&fila.subido_por===uid));
+}
+// Pura: de todas las filas (una por versión), un documento con su versión vigente y su historial.
+// La vigente es la última no retirada; con verRetirados, también los documentos con todo retirado.
+function comVigentes(filas,verRetirados){
+ const g=new Map();
+ for(const f of filas||[]){ if(!f||!f.documento_id) continue; if(!g.has(f.documento_id)) g.set(f.documento_id,[]); g.get(f.documento_id).push(f); }
+ const out=[];
+ for(const [id,vs] of g){
+  vs.sort((a,b)=>b.version-a.version);
+  const vivas=vs.filter(v=>!v.retirado_en);
+  const vig=vivas[0]||(verRetirados?vs[0]:null);
+  if(!vig) continue;
+  out.push({...vig,versiones:vs,retirado:!vivas.length});
+ }
+ return out;
+}
+// Pura: texto sin tildes ni mayúsculas, para buscar.
+function comNorm(s){
+ return String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+}
+// Pura: aplica los filtros de la pantalla. f.ambito: '' | 'empresa' | 'ensena:X' | 'area:<id>' | 'tienda:Txx'.
+function comFiltrar(docs,f){
+ const q=comNorm(f&&f.q).trim();
+ return (docs||[]).filter(d=>{
+  if(f.cat&&d.categoria!==f.cat) return false;
+  if(f.anio&&String(d.anio)!==String(f.anio)) return false;
+  if(f.mes&&String(d.mes||'')!==String(f.mes)) return false;
+  if(f.semana&&d.semana_inicio!==f.semana) return false;
+  if(f.ambito){
+   const [a,...v]=String(f.ambito).split(':');
+   if(d.ambito!==a) return false;
+   if(v.length&&d.ambito_valor!==v.join(':')) return false;
+  }
+  if(q){
+   const txt=comNorm([d.titulo,(d.etiquetas||[]).join(' '),d.nombre_original,d.subido_nombre,d.ambito_nombre].join(' '));
+   if(!q.split(/\s+/).every(p=>txt.includes(p))) return false;
+  }
+  return true;
+ });
+}
+// Pura: «Diciembre 2026», o «2026 · sin mes».
+function comMesTxt(anio,mes){
+ return mes?COM_MESES[mes-1]+' '+anio:anio+' · sin mes';
+}
+// Pura: agrupa por mes (lo más reciente arriba) y, dentro, por el orden de las categorías.
+function comAgrupar(docs,cats){
+ const orden=new Map((cats||[]).map(c=>[c.clave,c.orden??0]));
+ const lista=(docs||[]).slice().sort((a,b)=>(b.anio-a.anio)||((b.mes||0)-(a.mes||0))||((orden.get(a.categoria)??99)-(orden.get(b.categoria)??99))
+  ||String(b.semana_inicio||'').localeCompare(String(a.semana_inicio||''))||String(b.subido_en||'').localeCompare(String(a.subido_en||'')));
+ const grupos=[];
+ for(const d of lista){
+  const k=d.anio+'-'+(d.mes||0);
+  if(!grupos.length||grupos[grupos.length-1].clave!==k) grupos.push({clave:k,titulo:comMesTxt(d.anio,d.mes),docs:[]});
+  grupos[grupos.length-1].docs.push(d);
+ }
+ return grupos;
+}
+// Pura: periodo de un documento.
+function comPeriodoTxt(d){
+ if(d.semana_inicio){ const [y,m,dd]=d.semana_inicio.split('-'); return 'Semana del '+dd+'/'+m+'/'+y; }
+ if(d.mes) return comMesTxt(d.anio,d.mes);
+ return 'Año '+d.anio;
+}
+// Pura: a quién va dirigido.
+function comAmbitoTxt(d){
+ if(d.ambito==='empresa') return 'Toda la empresa';
+ if(d.ambito==='tienda') return 'Tienda '+(d.ambito_nombre||d.ambito_valor);
+ if(d.ambito==='ensena') return 'Enseña '+(d.ambito_nombre||d.ambito_valor);
+ if(d.ambito==='area') return 'Área de '+(d.ambito_nombre||'un coordinador');
+ return '—';
+}
+// Pura: tamaño legible en formato español.
+function comTamTxt(b){
+ b=Number(b)||0;
+ if(b<1024) return b+' B';
+ if(b<1024*1024) return Math.round(b/1024).toLocaleString('es-ES')+' KB';
+ return (b/1048576).toFixed(1).replace('.',',')+' MB';
+}
+// Pura: fecha y hora dd/mm/aaaa hh:mm (hora local).
+function comFechaTxt(ts){
+ const d=new Date(ts); if(!ts||isNaN(d)) return '—';
+ const p=n=>String(n).padStart(2,'0');
+ return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+// Pura: comprueba el formulario de subida y completa año y mes desde la semana. Devuelve {error} o {datos}.
+function comValidarFormulario(f,cat){
+ if(!cat) return {error:'Elige una categoría.'};
+ const titulo=String(f.titulo||'').trim();
+ if(!titulo) return {error:'Pon un título.'};
+ if(titulo.length>200) return {error:'El título pasa de 200 caracteres.'};
+ let semana=f.semana?comLunes(f.semana):null;
+ if(f.semana&&!semana) return {error:'La fecha de la semana no es válida.'};
+ if(cat.periodo==='semana'&&!semana) return {error:'«'+cat.nombre+'» necesita la semana.'};
+ let anio=Number(f.anio)||null, mes=Number(f.mes)||null;
+ // Con semana, el año y el mes son los de su jueves (semana ISO), aunque el formulario diga otra cosa: así no se contradicen.
+ if(semana){ const j=new Date(semana+'T12:00:00'); j.setDate(j.getDate()+3); anio=j.getFullYear(); mes=j.getMonth()+1; }
+ if(cat.periodo==='mes'&&!mes) return {error:'«'+cat.nombre+'» necesita el mes.'};
+ if(!anio||anio<2020||anio>2100) return {error:'El año no es válido.'};
+ if(mes&&(mes<1||mes>12)) return {error:'El mes no es válido.'};
+ const etiquetas=String(f.etiquetas||'').split(',').map(s=>s.trim()).filter(Boolean).slice(0,10);
+ return {datos:{titulo,anio,mes,semana_inicio:semana,etiquetas}};
+}
+// Pura: fecha en que caduca una versión (subida + días de su categoría). null = se conserva siempre (KPI).
+function comCaducaEn(fila,cat){
+ const dias=cat&&Number(cat.conservar_dias);
+ if(!dias||!fila||!fila.subido_en) return null;
+ const d=new Date(fila.subido_en); if(isNaN(d)) return null;
+ return new Date(d.getTime()+dias*86400000);
+}
+// Pura: versiones caducadas (también las retiradas) de todas las filas, para eliminarlas. Las de KPI, nunca.
+function comCaducados(filas,cats,ahora){
+ const m=new Map((cats||[]).map(c=>[c.clave,c]));
+ const t=(ahora instanceof Date?ahora:new Date(ahora)).getTime();
+ return (filas||[]).filter(f=>{ const c=comCaducaEn(f,m.get(f.categoria)); return !!c&&c.getTime()<=t; });
+}
+// Pura: texto de conservación para la ficha del documento.
+function comConservaTxt(fila,cat,ahora){
+ const c=comCaducaEn(fila,cat);
+ if(!c) return '';
+ const t=(ahora instanceof Date?ahora:new Date(ahora)).getTime();
+ if(c.getTime()<=t) return 'Caducado: pendiente de eliminar';
+ const p=n=>String(n).padStart(2,'0');
+ return 'Se conserva hasta el '+p(c.getDate())+'/'+p(c.getMonth()+1)+'/'+c.getFullYear();
+}
+// Pura: la siguiente versión de un documento.
+function comSiguienteVersion(filas,documentoId){
+ const v=(filas||[]).filter(f=>f.documento_id===documentoId).map(f=>f.version);
+ return v.length?Math.max(...v)+1:1;
+}
+// Pura: ¿ya hay un documento visible con el mismo contenido?
+function comDuplicado(filas,sha){
+ return (filas||[]).find(f=>!f.retirado_en&&f.sha256===sha)||null;
+}
+
+function comRolActual(){
+ return comRolDe(typeof faroPermisos!=='undefined'&&faroPermisos?faroPermisos.rol:null);
+}
+function comAviso(tipo,texto){
+ const el=document.getElementById('comMsg'); if(!el) return;
+ el.innerHTML=texto?'<div class="com-msg '+tipo+'">'+comEsc(texto)+'</div>':'';
+}
+async function comCargar(){
+ comEstado='cargando';
+ try{
+  const c=await sb.from('documentos_categorias').select('clave,nombre,orden,activa,puede_subir,periodo,conservar_dias').order('orden',{ascending:true});
+  if(c.error){
+   if(['42P01','PGRST205','PGRST204'].includes(c.error.code)||/does not exist|schema cache/i.test(c.error.message||'')){ comEstado='sin_activar'; return; }
+   throw c.error;
+  }
+  comCats=c.data||[];
+  const r=await _faroLeerTodasLasFilas(()=>sb.from('documentos_faro').select('*').order('subido_en',{ascending:false}).order('id',{ascending:true}));
+  if(r.error) throw r.error;
+  comFilas=r.data||[];
+  const rol=comRolActual();
+  comAreas=[];
+  if(rol==='admin'||rol==='visor_global'){
+   const a=await sb.rpc('faro_doc_areas');
+   if(!a.error) comAreas=(a.data||[]).map(x=>({id:x.user_id,nombre:x.nombre})).sort((x,y)=>String(x.nombre).localeCompare(String(y.nombre),'es'));
+  }
+  comTiendas=[];
+  const ti=await sb.rpc('faro_doc_tiendas');
+  if(!ti.error) comTiendas=(ti.data||[]).map(x=>({tienda:x.tienda,nombre:x.nombre})).sort((x,y)=>String(x.tienda).localeCompare(String(y.tienda),'es',{numeric:true}));
+  const t=await sb.from('tiendas_faro').select('tienda,ensena,activa');
+  comEnsenas=t.error?[]:[...new Set((t.data||[]).filter(x=>x.activa!==false&&x.ensena&&String(x.ensena).trim()).map(x=>String(x.ensena).trim()))].sort((a,b)=>a.localeCompare(b,'es'));
+  comEstado='listo';
+ }catch(e){
+  comEstado='error';
+  _faroLog('error','comCargar',e);
+ }
+}
+async function comRender(recargar){
+ const cuerpo=document.getElementById('comCuerpo'); if(!cuerpo) return;
+ const rol=comRolActual();
+ if(!rol){ cuerpo.innerHTML='<div class="com-vacio">Tu usuario no tiene permiso para ver las comunicaciones.</div>'; document.getElementById('comBtnSubir').style.display='none'; return; }
+ if(recargar||comEstado==='sin_cargar'||comEstado==='error'){ cuerpo.innerHTML='<div class="com-vacio">Cargando…</div>'; await comCargar(); }
+ if(comEstado==='sin_activar'){ cuerpo.innerHTML='<div class="com-vacio">Este apartado está preparado, pero falta activarlo en Supabase.</div>'; document.getElementById('comBtnSubir').style.display='none'; return; }
+ if(comEstado==='error'){ cuerpo.innerHTML='<div class="com-vacio">No se han podido leer las comunicaciones. Vuelve a intentarlo en un momento. <button class="btn btn-g btn-sm" onclick="comRender(true)">Reintentar</button></div>'; return; }
+ document.getElementById('comBtnSubir').style.display=comCatsSubibles(rol,comCats).length?'':'none';
+ cuerpo.innerHTML=comCaducadosHtml(rol)+comFiltrosHtml(rol)+'<div id="comLista">'+comListaHtml(rol)+'</div>';
+}
+// Aviso del admin: documentos caducados que se pueden eliminar para liberar espacio (siempre con confirmación).
+function comCaducadosHtml(rol){
+ if(rol!=='admin') return '';
+ const cad=comCaducados(comFilas,comCats,new Date());
+ if(!cad.length) return '';
+ const tam=cad.reduce((a,f)=>a+(Number(f.tamano)||0),0);
+ return '<div class="com-msg info com-caduca"><span>'+cad.length+(cad.length===1?' archivo caducado':' archivos caducados')+' ('+comTamTxt(tam)+'), pasado su plazo. '+comEsc(comConservacionTxt(comCats))+'</span>'
+  +'<button class="btn btn-g btn-sm" onclick="comPurgar()">Revisar y eliminar</button></div>';
+}
+// Pura: los plazos de conservación de todas las categorías activas, leídos de la tabla (así una categoría nueva sale sola).
+function comConservacionTxt(cats){
+ const act=(cats||[]).filter(c=>c.activa!==false).slice().sort((a,b)=>(a.orden||0)-(b.orden||0));
+ if(!act.length) return '';
+ return 'Se conservan: '+act.map(c=>c.nombre+', '+(c.conservar_dias?c.conservar_dias+' días':'siempre')).join('; ')+'.';
+}
+function comFiltrosHtml(rol){
+ const f=comFiltro;
+ const pill=(v,t)=>'<button class="pill'+(f.cat===v?' active':'')+'" onclick="comSetFiltro(\'cat\','+comEsc(JSON.stringify(v))+')">'+comEsc(t)+'</button>';
+ const docs=comVigentes(comFilas,f.retirados);
+ const anios=[...new Set(docs.map(d=>d.anio))].sort((a,b)=>b-a);
+ const semanas=[...new Set(docs.map(d=>d.semana_inicio).filter(Boolean))].sort().reverse();
+ const opt=(v,t,sel)=>'<option value="'+comEsc(v)+'"'+(String(sel)===String(v)?' selected':'')+'>'+comEsc(t)+'</option>';
+ const ambitos=[['','Todos los ámbitos'],['empresa','Toda la empresa'],...[...new Set(docs.filter(d=>d.ambito==='ensena').map(d=>d.ambito_valor))].map(v=>['ensena:'+v,'Enseña '+v]),
+  ...[...new Map(docs.filter(d=>d.ambito==='area').map(d=>[d.ambito_valor,d.ambito_nombre||'coordinador'])).entries()].map(([v,n])=>['area:'+v,'Área de '+n]),
+  ...[...new Map(docs.filter(d=>d.ambito==='tienda').map(d=>[d.ambito_valor,d.ambito_nombre||d.ambito_valor])).entries()].sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true})).map(([v,n])=>['tienda:'+v,'Tienda '+n])];
+ return '<div class="com-filtros"><div class="com-pills">'+pill('','Todas')+comCats.filter(c=>c.activa!==false).map(c=>pill(c.clave,c.nombre)).join('')+'</div>'
+  +'<div class="com-campos">'
+  +'<select aria-label="Año" onchange="comSetFiltro(\'anio\',this.value)">'+opt('','Todos los años',f.anio)+anios.map(a=>opt(a,a,f.anio)).join('')+'</select>'
+  +'<select aria-label="Mes" onchange="comSetFiltro(\'mes\',this.value)">'+opt('','Todos los meses',f.mes)+COM_MESES.map((m,i)=>opt(i+1,m,f.mes)).join('')+'</select>'
+  +'<select aria-label="Semana" onchange="comSetFiltro(\'semana\',this.value)">'+opt('','Todas las semanas',f.semana)+semanas.map(s=>opt(s,'Semana del '+s.split('-').reverse().join('/'),f.semana)).join('')+'</select>'
+  +'<select aria-label="Ámbito" onchange="comSetFiltro(\'ambito\',this.value)">'+ambitos.map(([v,t])=>opt(v,t,f.ambito)).join('')+'</select>'
+  +'<input type="search" placeholder="Buscar por título, etiqueta o quién lo subió" value="'+comEsc(f.q)+'" oninput="comSetFiltro(\'q\',this.value,true)">'
+  +(rol==='admin'?'<label><input type="checkbox"'+(f.retirados?' checked':'')+' onchange="comSetFiltro(\'retirados\',this.checked)"> Ver retirados</label>':'')
+  +'</div></div>';
+}
+function comListaHtml(rol){
+ const docs=comFiltrar(comVigentes(comFilas,comFiltro.retirados),comFiltro);
+ if(!comFilas.length) return '<div class="com-vacio">Todavía no hay ninguna comunicación.</div>';
+ if(!docs.length) return '<div class="com-vacio">No hay documentos con estos filtros.</div>';
+ const cats=new Map(comCats.map(c=>[c.clave,c]));
+ return comAgrupar(docs,comCats).map(g=>'<div class="com-grupo"><div class="st">'+comEsc(g.titulo)+' · '+g.docs.length+(g.docs.length===1?' documento':' documentos')+'</div><div class="com-lista">'
+  +g.docs.map(d=>comDocHtml(d,rol,cats.get(d.categoria))).join('')+'</div></div>').join('');
+}
+function comDocHtml(d,rol,cat){
+ const t=COM_TIPOS[comExt(d.nombre_original)]||{etiqueta:'DOC',clase:'doc'};
+ const uid=typeof currentUserId!=='undefined'?currentUserId:null;
+ const id=comEsc(JSON.stringify(d.id)), doc=comEsc(JSON.stringify(d.documento_id));
+ const acc=[];
+ if(t.verEnNavegador) acc.push('<button class="btn btn-g btn-sm" onclick="comAbrir('+id+',false)">Ver</button>');
+ acc.push('<button class="btn btn-p btn-sm" onclick="comAbrir('+id+',true)">Descargar</button>');
+ if(d.versiones.length>1) acc.push('<button class="btn btn-g btn-sm" onclick="comVersiones('+doc+')">Versiones ('+d.versiones.length+')</button>');
+ if(cat&&comPuedeVersionar(rol,cat,d,uid,comTiendas.map(x=>x.tienda))) acc.push('<button class="btn btn-g btn-sm" onclick="comAbrirSubida('+doc+')">Nueva versión</button>');
+ if(comPuedeRetirar(rol,d,uid)) acc.push('<button class="btn btn-g btn-sm" onclick="comRetirar('+id+')">Retirar</button>');
+ const vers=comAbiertos.has(d.documento_id)?'<div class="com-vers"><table>'+d.versiones.map(v=>'<tr><td><b>v'+v.version+'</b></td><td>'+comEsc(v.nombre_original)+' · '+comTamTxt(v.tamano)+'</td><td>'+comEsc(v.subido_nombre||'—')+', '+comFechaTxt(v.subido_en)+'</td><td>'
+  +(v.retirado_en?'Retirada el '+comFechaTxt(v.retirado_en):(v.id===d.id?'Vigente':''))+'</td><td>'
+  +(v.id!==d.id?'<button class="btn btn-g btn-sm" onclick="comAbrir('+comEsc(JSON.stringify(v.id))+',true)">Descargar</button>':'')+'</td></tr>').join('')+'</table></div>':'';
+ return '<div class="com-doc'+(d.retirado?' retirado':'')+'"><div class="com-tipo '+t.clase+'">'+t.etiqueta+'</div><div><div class="com-tit">'+comEsc(d.titulo)+(d.retirado?' · retirado':'')+'</div>'
+  +'<div class="com-meta"><span class="com-cat">'+comEsc(cat?cat.nombre:d.categoria)+'</span>'+comEsc(comPeriodoTxt(d))+' · '+comEsc(comAmbitoTxt(d))+' · v'+d.version+' · '+comTamTxt(d.tamano)+'<br>Subido por '+comEsc(d.subido_nombre||'—')+' el '+comFechaTxt(d.subido_en)
+  +(comConservaTxt(d,cat,new Date())?' · '+comEsc(comConservaTxt(d,cat,new Date())):'')
+  +((d.etiquetas||[]).length?' · '+d.etiquetas.map(comEsc).join(', '):'')+'</div></div><div class="com-acc">'+acc.join('')+'</div>'+vers+'</div>';
+}
+function comSetFiltro(k,v,soloLista){
+ comFiltro={...comFiltro,[k]:v};
+ if(soloLista){ const l=document.getElementById('comLista'); if(l) l.innerHTML=comListaHtml(comRolActual()); return; }
+ comRender();
+}
+function comVersiones(documentoId){
+ if(comAbiertos.has(documentoId)) comAbiertos.delete(documentoId); else comAbiertos.add(documentoId);
+ const l=document.getElementById('comLista'); if(l) l.innerHTML=comListaHtml(comRolActual());
+}
+function comAbrirSubida(documentoId){
+ const rol=comRolActual(), uid=currentUserId;
+ const el=document.getElementById('comForm'); if(!el) return;
+ const base=documentoId?comVigentes(comFilas,true).find(d=>d.documento_id===documentoId):null;
+ const cats=comCatsSubibles(rol,comCats);
+ if(!cats.length){ comAviso('err','Tu usuario no puede subir comunicaciones.'); return; }
+ const opt=(v,t,sel)=>'<option value="'+comEsc(v)+'"'+(String(sel)===String(v)?' selected':'')+'>'+comEsc(t)+'</option>';
+ const hoy=new Date(), anioH=hoy.getFullYear(), mesH=hoy.getMonth()+1;
+ const bloqueo=base?' disabled':'';
+ let ambito='';
+ if(base) ambito='<label class="ancho">Ámbito<select id="comFAmbito" disabled>'+opt(base.ambito+':'+base.ambito_valor,comAmbitoTxt(base),base.ambito+':'+base.ambito_valor)+'</select></label>';
+ else{ const ops=comAmbitosSubida(rol,uid,comEnsenas,comAreas,comTiendas); ambito='<label>Para<select id="comFAmbito"'+(ops.length<2?' disabled':'')+'>'+ops.map(([v,t])=>opt(v,t,'')).join('')+'</select></label>'; }
+ el.innerHTML='<div class="com-form"><h3>'+(base?'Nueva versión de «'+comEsc(base.titulo)+'» (será la v'+comSiguienteVersion(comFilas,base.documento_id)+')':'Subir documento')+'</h3><div class="com-rej">'
+  +'<label>Categoría<select id="comFCat"'+bloqueo+'>'+(base?opt(base.categoria,(comCats.find(c=>c.clave===base.categoria)||{}).nombre||base.categoria,base.categoria):cats.map(c=>opt(c.clave,c.nombre,'')).join(''))+'</select></label>'
+  +ambito
+  +'<label class="ancho">Título<input id="comFTitulo" maxlength="200" value="'+comEsc(base?base.titulo:'')+'" placeholder="Ej.: Nota informativa semana 50"></label>'
+  +'<label>Año<input id="comFAnio" type="number" min="2020" max="2100" value="'+(base?base.anio:anioH)+'"'+bloqueo+'></label>'
+  +'<label>Mes<select id="comFMes"'+bloqueo+'>'+opt('','—',base?base.mes||'':mesH)+COM_MESES.map((m,i)=>opt(i+1,m,base?base.mes||'':mesH)).join('')+'</select></label>'
+  +'<label>Semana (cualquier día)<input id="comFSemana" type="date" value="'+comEsc(base?base.semana_inicio||'':'')+'"'+bloqueo+'></label>'
+  +'<label class="ancho">Etiquetas (separadas por comas, opcional)<input id="comFEtiquetas" value="'+comEsc(base?(base.etiquetas||[]).join(', '):'')+'"></label>'
+  +'<label class="ancho">Archivo<input id="comFArchivo" type="file" accept=".pdf,.xlsx,.xls,.docx,.csv"></label>'
+  +'</div><div class="com-nota">PDF, Excel (.xlsx, .xls), Word (.docx) o CSV, de hasta 20 MB. Sin macros. Los documentos de personal (horarios, nóminas, contratos, bajas, vacaciones…) no van aquí: son de NEXO.'
+  +' '+comEsc(comConservacionTxt(comCats))+(base?' La versión anterior se conserva en el historial mientras esté en plazo.':'')+'</div>'
+  +'<div class="com-pie"><button class="btn btn-g" onclick="comCerrarSubida()">Cancelar</button><button class="btn btn-p" id="comFEnviar" onclick="comSubir('+(base?comEsc(JSON.stringify(base.documento_id)):'null')+')">Subir</button></div></div>';
+ comAviso('','');
+ el.scrollIntoView&&el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function comCerrarSubida(){
+ const el=document.getElementById('comForm'); if(el) el.innerHTML='';
+}
+async function _comSha256(buf){
+ const h=await crypto.subtle.digest('SHA-256',buf);
+ return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function comSubir(documentoId){
+ if(comSubiendo) return;
+ const rol=comRolActual(), uid=currentUserId;
+ const v=id=>{ const e=document.getElementById(id); return e?e.value:''; };
+ const base=documentoId?comVigentes(comFilas,true).find(d=>d.documento_id===documentoId):null;
+ const cat=comCats.find(c=>c.clave===(base?base.categoria:v('comFCat')));
+ const [ambito,...resto]=(base?base.ambito+':'+base.ambito_valor:v('comFAmbito')).split(':');
+ const valor=resto.join(':');
+ const vf=comValidarFormulario(base?{titulo:v('comFTitulo'),anio:base.anio,mes:base.mes,semana:base.semana_inicio,etiquetas:v('comFEtiquetas')}:{titulo:v('comFTitulo'),anio:v('comFAnio'),mes:v('comFMes'),semana:v('comFSemana'),etiquetas:v('comFEtiquetas')},cat);
+ if(vf.error){ comAviso('err',vf.error); return; }
+ const misTiendas=comTiendas.map(x=>x.tienda);
+ if(base?!comPuedeVersionar(rol,cat,base,uid,misTiendas):!comPuedeSubir(rol,cat,ambito,valor,uid,misTiendas)){ comAviso('err',base?'Solo quien subió el documento o el administrador pueden subir una versión nueva.':'No puedes subir este documento para ese ámbito.'); return; }
+ const inp=document.getElementById('comFArchivo'); const file=inp&&inp.files&&inp.files[0];
+ if(!file){ comAviso('err','Elige el archivo.'); return; }
+ comSubiendo=true; const btn=document.getElementById('comFEnviar'); if(btn){ btn.disabled=true; btn.textContent='Subiendo…'; }
+ try{
+  const buf=await file.arrayBuffer();
+  const val=comValidarArchivo(file.name,file.size,new Uint8Array(buf.slice(0,8)));
+  if(!val.ok){ comAviso('err',val.error); return; }
+  if(comPareceDocPersonal(file.name+' '+vf.datos.titulo+' '+vf.datos.etiquetas.join(' '))&&!confirm('«'+file.name+'» parece un documento de personal (horarios, nóminas, contratos, bajas…). Eso se gestiona en NEXO y no debe guardarse en FARO.\n\n¿Es un documento comercial y quieres subirlo igualmente?')) return;
+  if(val.avisoCarga&&!confirm('«'+file.name+'» parece una carga de datos de FARO (KPIS, FollowUp, objetivos…). Las cargas se suben en Ficheros; aquí no se calcula nada con ellas.\n\n¿Subirlo igualmente como documento de consulta?')) return;
+  const sha=await _comSha256(buf);
+  const dup=comDuplicado(comFilas,sha);
+  if(dup&&!confirm('Ya hay un documento con este mismo contenido: «'+dup.titulo+'» (v'+dup.version+'). ¿Subirlo otra vez?')) return;
+  const docId=base?base.documento_id:(crypto.randomUUID?crypto.randomUUID():_comUuid());
+  const version=comSiguienteVersion(comFilas,docId);
+  const ruta=comRuta(uid,docId,version,file.name);
+  comAviso('info','Subiendo «'+file.name+'»…');
+  const up=await sb.storage.from(COM_BUCKET).upload(ruta,file,{contentType:val.mime,upsert:false,cacheControl:'3600'});
+  if(up.error) throw Object.assign(new Error('No se ha podido guardar el archivo: '+(up.error.message||up.error)),{paso:'fichero'});
+  const fila={documento_id:docId,version,categoria:cat.clave,titulo:vf.datos.titulo,etiquetas:vf.datos.etiquetas,anio:vf.datos.anio,mes:vf.datos.mes,semana_inicio:vf.datos.semana_inicio,
+   ambito,ambito_valor:valor,storage_path:ruta,nombre_original:file.name.slice(0,255),tipo_mime:val.mime,tamano:file.size,sha256:sha,subido_por:uid};
+  const ins=await sb.from('documentos_faro').insert(fila).select();
+  if(ins.error||!ins.data||!ins.data.length) throw Object.assign(new Error('El archivo se ha guardado, pero no se ha podido registrar ('+((ins.error&&ins.error.message)||'sin respuesta')+'). Avisa al administrador.'),{paso:'registro'});
+  comCerrarSubida();
+  await comRender(true);
+  comAviso('ok','«'+vf.datos.titulo+'» subido'+(version>1?' como versión '+version:'')+'.');
+ }catch(e){
+  _faroLog('error','comSubir',e,{paso:e&&e.paso});
+  comAviso('err',e&&e.message?e.message:'No se ha podido subir el documento.');
+ }finally{
+  comSubiendo=false; const b=document.getElementById('comFEnviar'); if(b){ b.disabled=false; b.textContent='Subir'; }
+ }
+}
+function _comUuid(){
+ const b=crypto.getRandomValues(new Uint8Array(16)); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128;
+ const h=Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join('');
+ return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+async function comAbrir(id,descargar){
+ const f=comFilas.find(x=>x.id===id); if(!f) return;
+ // Enlace firmado de 2 minutos: el bucket es privado y la descarga la autoriza Supabase con la misma regla que la fila.
+ const r=await sb.storage.from(COM_BUCKET).createSignedUrl(f.storage_path,120,descargar?{download:f.nombre_original}:undefined);
+ if(r.error||!r.data||!r.data.signedUrl){ comAviso('err','No se ha podido abrir «'+f.titulo+'». Puede que ya no tengas acceso.'); _faroLog('warn','comAbrir',r.error); return; }
+ if(descargar){ const a=document.createElement('a'); a.href=r.data.signedUrl; a.download=f.nombre_original; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+ else window.open(r.data.signedUrl,'_blank','noopener');
+}
+// Elimina los archivos caducados (solo el admin, con confirmación). Primero el fichero y después su registro:
+// Supabase no deja borrar un registro con el fichero aún guardado ni un fichero que no ha caducado.
+async function comPurgar(){
+ if(comRolActual()!=='admin'||comSubiendo) return;
+ const cad=comCaducados(comFilas,comCats,new Date());
+ if(!cad.length){ comAviso('info','No hay archivos caducados.'); return; }
+ const tam=cad.reduce((a,f)=>a+(Number(f.tamano)||0),0);
+ const cats=new Map(comCats.map(c=>[c.clave,c]));
+ const porCat=[...cad.reduce((m,f)=>m.set(f.categoria,(m.get(f.categoria)||0)+1),new Map())].map(([k,n])=>n+' de «'+((cats.get(k)||{}).nombre||k)+'»').join(', ');
+ if(!confirm('Se van a eliminar definitivamente '+cad.length+(cad.length===1?' archivo caducado':' archivos caducados')+' ('+comTamTxt(tam)+'): '+porCat+'.\n\nNo se puede deshacer. Los KPI no se eliminan nunca.\n\n¿Eliminar?')) return;
+ comSubiendo=true;
+ let borrados=0, liberado=0; const fallos=[];
+ try{
+  for(let i=0;i<cad.length;i+=50){
+   const lote=cad.slice(i,i+50);
+   const r=await sb.storage.from(COM_BUCKET).remove(lote.map(f=>f.storage_path));
+   if(r.error){ fallos.push(r.error.message||String(r.error)); continue; }
+   // Se pide quitar el registro de todo el lote: Supabase solo lo permite si el fichero ya no está guardado.
+   const ids=lote.map(f=>f.id);
+   const d=await sb.from('documentos_faro').delete().in('id',ids).select('id,tamano');
+   if(d.error){ fallos.push(d.error.message); continue; }
+   borrados+=(d.data||[]).length; liberado+=(d.data||[]).reduce((a,x)=>a+(Number(x.tamano)||0),0);
+   if((d.data||[]).length<ids.length) fallos.push((ids.length-(d.data||[]).length)+' registros no se han podido quitar');
+  }
+ }catch(e){ fallos.push(e&&e.message||String(e)); _faroLog('error','comPurgar',e); }
+ finally{ comSubiendo=false; }
+ await comRender(true);
+ comAviso(fallos.length?'err':'ok',borrados+(borrados===1?' archivo eliminado':' archivos eliminados')+' ('+comTamTxt(liberado)+' liberados).'+(fallos.length?' Problemas: '+fallos.join('; ')+'. Vuelve a intentarlo o avisa.':''));
+}
+async function comRetirar(id){
+ const f=comFilas.find(x=>x.id===id); if(!f) return;
+ if(!confirm('¿Retirar la versión '+f.version+' de «'+f.titulo+'»?\n\nNo se borra: deja de verse y queda en el historial. Si hay una versión anterior, pasa a ser la vigente.')) return;
+ const r=await sb.from('documentos_faro').update({retirado_en:new Date().toISOString(),retirado_por:currentUserId}).eq('id',id).select();
+ if(r.error||!r.data||!r.data.length){ comAviso('err','No se ha podido retirar: solo lo retira quien lo subió o el administrador.'); return; }
+ await comRender(true);
+ comAviso('ok','Versión '+f.version+' de «'+f.titulo+'» retirada.');
+}
 </script>
 </body>
 </html>
