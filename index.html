@@ -19229,6 +19229,12 @@ function odSiguiente(id,fecha,lista){
  return (lista||odObjetivos).filter(o=>o.tienda===id&&o.semana_inicio>fecha).sort((a,b)=>a.semana_inicio.localeCompare(b.semana_inicio))[0]||null;
 }
 function _odFecha(iso){ return iso?iso.slice(8,10)+'/'+iso.slice(5,7):''; }
+// Último día con venta cargada de esas tiendas en el mes: el sábado si lo último es el bloque
+// de viernes y sábado (la fila va con la fecha del viernes). Sin él, el último día cargado.
+function _odVentaHasta(ids,mes){
+ const fechas=(ids||[]).map(id=>_mmvVentaHasta(id,mes)).filter(Boolean).sort();
+ return fechas.at(-1)||latestHistoryDate;
+}
 // El objetivo que llega los viernes es de viernes y sábado juntos (confirmado por
 // Coordinación el 09/10/2026: «de momento es así»), igual que la venta del bloque.
 function _odEsVieSab(iso){ return !!iso&&new Date(iso+'T12:00:00').getDay()===5; }
@@ -19299,7 +19305,10 @@ function _odSaldoTxt(saldo){
 function _odRecuperarTxt(saldo,ids){
  if(!(saldo<0)||!latestHistoryDate) return '';
  const mes=String(latestHistoryDate).slice(0,7), lista=ids&&ids.length?ids:stores.map(s=>s.id);
- const nec=lista.length===1?omNecesidad(lista[0],mes,-saldo,latestHistoryDate):omNecesidadArea(lista,mes,-saldo,latestHistoryDate);
+ // 09/12/2026: el reparto empieza después del último día con venta (con el bloque de viernes y
+ // sábado, después del sábado), no después de la fecha de la fila del bloque.
+ const hasta=_odVentaHasta(lista,mes);
+ const nec=lista.length===1?omNecesidad(lista[0],mes,-saldo,hasta):omNecesidadArea(lista,mes,-saldo,hasta);
  if(!nec||!nec.proximo) return '';
  return 'para recuperarlo: +'+_eur0(Math.ceil(nec.proximo.importe))+' el próximo día de apertura ('+nec.proximo.fecha.slice(8,10)+'/'+nec.proximo.fecha.slice(5,7)+'), repartido en los '+nec.dias+' día'+(nec.dias>1?'s':'')+' que quedan según el peso de cada uno';
 }
