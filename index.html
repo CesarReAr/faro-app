@@ -15249,6 +15249,12 @@ function extractKpisTiendasFaro(hojas,idsTiendas){
  const objCorregidos=new Set();
  for(const t of dia.tiendas){ if(t.fechaObjetivo&&t.fechaObjetivo<=dia.fin){ objCorregidos.add(t.fechaObjetivo); t.fechaObjetivo=sigAbierto; } }
  if(objCorregidos.size) avisos.push('El objetivo del día venía con fecha '+[...objCorregidos].map(_odFecha).join(', ')+', que no es posterior a los datos del fichero (hasta el '+_odFecha(dia.fin)+'): se guarda como objetivo del '+_odFecha(sigAbierto)+'.');
+ // 09/12/2026: el KPIS del bloque de viernes y sábado (hasta el 05/12) trajo el objetivo con
+ // fecha del domingo 06/12. El domingo no abre y ese fichero es el único que trae el objetivo
+ // del lunes: se guarda como objetivo del lunes.
+ const objDomingo=new Set();
+ for(const t of dia.tiendas){ if(_odEsDomingo(t.fechaObjetivo)){ objDomingo.add(t.fechaObjetivo); t.fechaObjetivo=_odLunesDe(t.fechaObjetivo); } }
+ if(objDomingo.size) avisos.push('El objetivo del día venía con fecha de domingo ('+[...objDomingo].map(_odFecha).join(', ')+'), que no abre: se guarda como objetivo del lunes '+[...objDomingo].map(f=>_odFecha(_odLunesDe(f))).join(', ')+'.');
 const tiendas=dia.tiendas.filter(t=>t.inicio===dia.inicio&&t.fin===dia.fin).map(d=>{
   const m=mesDe.get(d.id)||null, r=restoDe.get(d.id)||null;
   // Cada palanca: la de la hoja «mes» si viene; si no, la de «mes resto KPI».
@@ -19210,7 +19216,7 @@ async function odRecargar(){
    .eq('tipo_objetivo','VENTA').eq('categoria',OD_CATEGORIA).gte('semana_inicio',_dateISO(d))
    .order('semana_inicio',{ascending:true}).order('tienda',{ascending:true}).order('id',{ascending:true}));
   if(r.error) throw r.error;
-  odObjetivos=_odUnicos((r.data||[]).map(psNormalizaFilaBD));
+  odObjetivos=_odSinDomingos(_odUnicos((r.data||[]).map(psNormalizaFilaBD)));
  }catch(e){ _faroLog('warn','odRecargar',e); }
  return odObjetivos;
 }
@@ -19226,9 +19232,21 @@ async function odGuardar(lectura,archivo){
 // Objetivo de la tienda para ese día, y el primero que tenga después de él.
 function odDelDia(id,fecha,lista){ return (lista||odObjetivos).find(o=>o.tienda===id&&o.semana_inicio===fecha)||null; }
 function odSiguiente(id,fecha,lista){
- return (lista||odObjetivos).filter(o=>o.tienda===id&&o.semana_inicio>fecha).sort((a,b)=>a.semana_inicio.localeCompare(b.semana_inicio))[0]||null;
+ return (lista||odObjetivos).filter(o=>o.tienda===id&&o.semana_inicio>fecha&&!_odEsDomingo(o.semana_inicio)).sort((a,b)=>a.semana_inicio.localeCompare(b.semana_inicio))[0]||null;
 }
 function _odFecha(iso){ return iso?iso.slice(8,10)+'/'+iso.slice(5,7):''; }
+// El domingo no abre: un objetivo con fecha de domingo es el del lunes siguiente (09/12/2026).
+function _odEsDomingo(iso){ return !!iso&&/^\d{4}-\d{2}-\d{2}$/.test(String(iso))&&new Date(iso+'T12:00:00').getDay()===0; }
+function _odLunesDe(iso){ const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+1); return _dateISO(d); }
+// Los ya guardados con fecha de domingo pasan al lunes, salvo que el lunes ya tenga el suyo.
+function _odSinDomingos(filas){
+ const lista=filas||[], hay=new Set(lista.filter(o=>!_odEsDomingo(o.semana_inicio)).map(o=>o.tienda+'|'+o.semana_inicio));
+ return lista.flatMap(o=>{
+  if(!_odEsDomingo(o.semana_inicio)) return [o];
+  const lunes=_odLunesDe(o.semana_inicio);
+  return hay.has(o.tienda+'|'+lunes)?[]:[{...o,semana_inicio:lunes,semana_fin:lunes,desdeDomingo:o.semana_inicio}];
+ });
+}
 // Último día con venta cargada de esas tiendas en el mes: el sábado si lo último es el bloque
 // de viernes y sábado (la fila va con la fecha del viernes). Sin él, el último día cargado.
 function _odVentaHasta(ids,mes){
