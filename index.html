@@ -8975,6 +8975,35 @@ function _rtMmv(x){
 // focoTienda,incidencias,obs,hoy}. om: omResumenTienda del mes (o null).
 // En el Rapport de tienda el KPI se llama «Clientes» (04/12/2026).
 function _rtClientes(n){ return _milesES(n)+(Math.round(Math.abs(n))===1?' cliente':' clientes'); }
+// ── FAMILIAS EN EL RAPPORT (09/12/2026) ──
+// Pura. filas: ventas_division_faro de una tienda. Toma el último mes cerrado del fichero
+// (periodo MES; si dos subidas, la más reciente) y saca lo que más suma y lo que más resta
+// con _divAnalisisTienda, el mismo cálculo de Divisiones (con IVA). mesRapport: AAAA-MM del
+// rapport, para avisar si el último mes cargado es otro. Sin filas: {sinDatos:true}.
+function _rtFamilias(filas,mesRapport){
+ const mesUlt=(filas||[]).filter(x=>x.periodo==='MES').map(x=>String(x.fecha_fin).slice(0,10)).sort().pop();
+ if(!mesUlt) return {sinDatos:true};
+ const ult=new Map();
+ for(const x of filas.filter(x=>String(x.fecha_fin).slice(0,10)===mesUlt).sort((a,b)=>String(a.updated_at||'').localeCompare(String(b.updated_at||'')))) ult.set(x.periodo+'|'+x.division,x);
+ const a=_divAnalisisTienda([...ult.values()],{MES:[],CUM:[]},null);
+ const it=x=>({nombre:_divNombre(x.div),dif:x.difMes,pct:x.crecMes});
+ const mes=mesUlt.slice(0,7);
+ return {sinDatos:false,mes,hasta:mesUlt,otroMes:!!mesRapport&&mesRapport!==mes,motores:a.motores.map(it),frenos:a.frenos.map(it)};
+}
+// Una línea de familia: cifra antes que el %, sin superlativos.
+function _rtFamiliaTxt(x){
+ const p=x.pct===null||x.pct===undefined?'':' ('+fmt(x.pct)+')';
+ return x.dif>=0?x.nombre+': '+_eur0(x.dif)+' más que el año pasado'+p+'.':x.nombre+': faltan '+_eur0(-x.dif)+' para igualar al año pasado'+p+'.';
+}
+function _rtFamiliasCab(F){
+ if(!F||F.sinDatos) return 'Todavía no hay ventas por familia cargadas (Ficheros → «Ventas por división»).';
+ return 'Mes de '+_rtMes(F.mes)+', fichero de divisiones hasta el '+_promoResFecha(F.hasta)+'.'+(F.otroMes?' Es el último mes cargado: el del rapport todavía no está.':'');
+}
+async function _rtFamiliasCargar(id,mes){
+ if(!sb||!currentUserId) return null;
+ try{ const q=await sb.from('ventas_division_faro').select('*').eq('tienda',id); if(q.error) throw q.error; return _rtFamilias(q.data||[],mes); }
+ catch(e){ _faroLog('warn','_rtFamiliasCargar',e); return null; }
+}
 function rapportTiendaModelo(m){
  const d=m.d||{}, est=m.estado||{cerrado:true,quedan:0}, id=m.s.id, om=m.om||null;
  const cerrado=!!est.cerrado, n=v=>_finite(v)?Number(v):null;
@@ -9095,7 +9124,7 @@ function rapportTiendaModelo(m){
  const inc=m.incidencias||[];
  return {cab,resultado,nc,objetivos,filas,notaKpi,mmv,evol:m.evol||[],evolTitulo:m.modo==='month'?'Semanas del mes':'Semanas anteriores',
   bien,mejorar,foco,incidencias:{abiertas:inc.filter(_incAbierta),resueltas:inc.filter(x=>!_incAbierta(x)),hoy:m.hoy||_dateISO(new Date())},
-  promos:m.promos||[],obs:String(m.obs||'').trim(),firma:m.firma||'',modo:m.modo};
+  promos:m.promos||[],obs:String(m.obs||'').trim(),firma:m.firma||'',modo:m.modo,familias:m.familias||null};
 }
 // Texto de la propuesta de FARO: remite al punto de mejora si ya está (no repite el «Qué hacer»).
 function _rtFocoPropuesta(f,maxPunto){
@@ -9146,6 +9175,10 @@ function _correoFichaHtml(m){
  if(I.abiertas.length||I.resueltas.length) html+=h('INCIDENCIAS DEL PERIODO')
   +(I.abiertas.length?p(naranja('Abiertas'))+ul(I.abiertas.map(x=>gsEsc(_incLineaRapport(x,I.hoy,'tienda')))):'')
   +(I.resueltas.length?p(verde('Resueltas'))+ul(I.resueltas.map(x=>gsEsc(_incLineaRapport(x,I.hoy,'tienda')))):'');
+ const Fa=r.familias;
+ if(Fa) html+=h('FAMILIAS')+p(gsEsc(_rtFamiliasCab(Fa)))
+  +(Fa.sinDatos?'':(Fa.motores.length?p(verde('Lo que va bien'))+ul(Fa.motores.map(x=>gsEsc(_rtFamiliaTxt(x)))):'')
+   +(Fa.frenos.length?p(naranja('Lo que falta'))+ul(Fa.frenos.map(x=>gsEsc(_rtFamiliaTxt(x)))):p('Ninguna familia por debajo del año pasado.')));
  if(r.promos.length) html+=h('CAMPAÑAS')+ul(r.promos.map(gsEsc));
  if(r.obs) html+=h('OBSERVACIONES DEL COORDINADOR')+p(gsEsc(r.obs).replace(/\n/g,'<br>'));
  return html+p('Un saludo'+(r.firma?'<br>'+gsEsc(r.firma):''));
@@ -9178,6 +9211,10 @@ function _correoFichaWhatsapp(m){
   I.abiertas.forEach(x=>L.push('- '+_incEtiqueta(INC_TIPOS,x.tipo)+', desde el '+_promoResFecha(String(x.fecha_inicio).slice(0,10))+' ('+_incDiasTxt(_incDias(x,I.hoy))+'), impacto '+_incEtiqueta(INC_IMPACTOS,x.impacto).toLowerCase()+'.'));
   if(I.resueltas.length) L.push('- Resueltas: '+I.resueltas.map(x=>_incEtiqueta(INC_TIPOS,x.tipo)+' ('+_promoResFecha(String(x.fecha_resolucion||'').slice(0,10))+')').join(', ')+'.');
  }
+ const Fa=r.familias;
+ if(Fa){ L.push('','*Familias*',_rtFamiliasCab(Fa));
+  if(!Fa.sinDatos){ if(Fa.motores.length){ L.push('Lo que va bien:'); Fa.motores.forEach(x=>L.push('- '+_rtFamiliaTxt(x))); }
+   if(Fa.frenos.length){ L.push('Lo que falta:'); Fa.frenos.forEach(x=>L.push('- '+_rtFamiliaTxt(x))); } else L.push('Ninguna familia por debajo del año pasado.'); } }
  if(r.promos.length){ L.push('','*Campañas*'); r.promos.forEach(p=>L.push('- '+String(p).replace(/, datos hasta el [^.]*\./,'').replace(/\.$/,'')+'.')); }
  if(r.obs) L.push('','*Observaciones:* '+r.obs);
  L.push('','Un saludo'+(r.firma?', '+r.firma:'')+'.');
@@ -9232,6 +9269,9 @@ function _rapportTiendaA4Html(r){
  if(izq||der) h+='<div class="rt-2"><div>'+izq+'</div><div>'+der+'</div></div>';
  let a='', bb='';
  if(r.bien.length) a+=sec('Lo que está funcionando','<ul>'+r.bien.map(x=>'<li>'+e(x.txt)+'</li>').join('')+'</ul>');
+ const Fa=r.familias;
+ if(Fa) a+=sec('Familias','<p>'+e(_rtFamiliasCab(Fa))+'</p>'+(Fa.sinDatos?'':(Fa.motores.length?'<p><b>Lo que va bien</b></p><ul>'+Fa.motores.map(x=>'<li>'+e(_rtFamiliaTxt(x))+'</li>').join('')+'</ul>':'')
+  +(Fa.frenos.length?'<p><b>Lo que falta</b></p><ul>'+Fa.frenos.map(x=>'<li>'+e(_rtFamiliaTxt(x))+'</li>').join('')+'</ul>':'<p>Ninguna familia por debajo del año pasado.</p>')));
  if(r.promos.length) a+=sec('Campañas','<ul>'+r.promos.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>');
  if(r.mejorar.length) bb+=sec('Lo que tenemos que mejorar','<ol>'+r.mejorar.map(x=>'<li>'+e(x.txt)+(x.como?'<br><span class="q">Qué hacer:</span> '+e(_rapportMayus(x.como)):'')+'</li>').join('')+'</ol>');
  // Primero lo que funciona (izquierda) y después lo que hay que mejorar: el tono de coordinación.
@@ -9299,14 +9339,14 @@ async function modalCorreoPreparar(copiar){
  const desde=it.date||it.start, hasta=it.date||it.end;
  const etiqueta=_modalModeLabel()+' '+_modalCurrentLabel();
  const mes=_modalMesDe(it), actual=!!latestHistoryDate&&hasta>=latestHistoryDate;
- const [objetivo,focoTienda,om,focoPlan]=await Promise.all([_correoFichaObjetivo(s.id,modo,it),_correoFichaFoco(s.id,modo,it),
-  (modo==='month'||actual)?_rapportOmTienda(s.id,mes):Promise.resolve(null),_correoFichaFocoPlan(s.id,modo,it)]);
+ const [objetivo,focoTienda,om,focoPlan,familias]=await Promise.all([_correoFichaObjetivo(s.id,modo,it),_correoFichaFoco(s.id,modo,it),
+  (modo==='month'||actual)?_rapportOmTienda(s.id,mes):Promise.resolve(null),_correoFichaFocoPlan(s.id,modo,it),_rtFamiliasCargar(s.id,mes)]);
  // Si mientras tanto se ha elegido otro periodo, manda el último.
  if(turno!==modalCorreoTurno) return;
  const filas=(historicalRowsCache||[]).filter(r=>r.tienda===s.id);
  const datos={s,d,etiqueta,modo,fecha:it.date||null,mes,om,evol:_rapportEvolFicha(),obs:modalCorreoObs,hoy:_dateISO(new Date()),
   estado:_correoFichaEstado(filas,desde,hasta),objetivo,promos:_correoFichaPromos(s.id,desde,hasta),firma:currentUser||'',
-  focoTienda,focoPlan,incidencias:(typeof _incDelPeriodo==='function'?_incDelPeriodo(incidencias,[s.id],desde,hasta,'tienda',(latestHistoryDate&&hasta>=latestHistoryDate)?_dateISO(new Date()):null):[]),mmv:_mmvFichaDatos(s.id,d,_modalMesDe(it),modo,hasta),club:_clubPenetracion(s.id,hasta,typeof fidDatos!=='undefined'?fidDatos:[])};
+  focoTienda,focoPlan,familias,incidencias:(typeof _incDelPeriodo==='function'?_incDelPeriodo(incidencias,[s.id],desde,hasta,'tienda',(latestHistoryDate&&hasta>=latestHistoryDate)?_dateISO(new Date()):null):[]),mmv:_mmvFichaDatos(s.id,d,_modalMesDe(it),modo,hasta),club:_clubPenetracion(s.id,hasta,typeof fidDatos!=='undefined'?fidDatos:[])};
  modalCorreoDatos=datos;
  const html=_correoFichaHtml(datos);
  w.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px">'
