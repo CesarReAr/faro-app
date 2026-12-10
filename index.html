@@ -756,7 +756,10 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .ma-gauge-sub{font-size:11px;color:var(--ink-soft)}
 #SG.sg-compacta{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:start;grid-auto-flow:row dense}
 #SG.sg-compacta .sc{position:relative;padding:10px 12px;box-shadow:none;border:1px solid var(--rule);border-left-width:4px}
-#SG.sg-compacta .sc:not(.abierta)>:not(.sc-id):not(.sc-nm):not(.sc-pct):not(.sc-eur):not(.sc-mini){display:none!important}
+#SG.sg-compacta .sc:not(.abierta)>:not(.sc-id):not(.sc-nm):not(.sc-pct):not(.sc-eur):not(.sc-mini):not(.sc-acc){display:none!important}
+/* INCIDENCIA SIEMPRE A LA VISTA (10/12/2026): con la ficha cerrada, de sus botones solo se ve «+ Incidencia». */
+#SG.sg-compacta .sc:not(.abierta)>.sc-acc>:not(.sc-inc){display:none!important}
+#SG.sg-compacta .sc:not(.abierta)>.sc-acc .sc-inc{font-size:11px!important;padding:5px 8px!important;margin-top:2px}
 #SG.sg-compacta .sc-eur:empty{display:none}
 #SG.sg-compacta .sc.abierta .sc-mini{display:none}
 .sc-mini{font-size:12px;color:var(--ink-soft);margin-top:2px}
@@ -3440,7 +3443,10 @@ async function maGrafRender(){
 function _maSgCompactar(el){
  if(!el) return;
  el.classList.add('sg-compacta');
- el.querySelectorAll('.sc').forEach(c=>{ if(!c.querySelector('.sc-plegar')) c.insertAdjacentHTML('afterbegin','<button type="button" class="sc-plegar no-print" title="Plegar" aria-label="Plegar">−</button>');
+ el.querySelectorAll('.sc').forEach(c=>{
+  // INCIDENCIA SIEMPRE A LA VISTA (10/12/2026).
+  const inc=c.querySelector('.no-print>button[onclick*="incAbrir("]'); if(inc){ inc.classList.add('sc-inc'); inc.parentElement.classList.add('sc-acc'); }
+  if(!c.querySelector('.sc-plegar')) c.insertAdjacentHTML('afterbegin','<button type="button" class="sc-plegar no-print" title="Plegar" aria-label="Plegar">−</button>');
   // % frente al año pasado de la ficha cerrada: el mismo dato de la ficha (getPeriodData).
   if(!c.querySelector('.sc-mini')){ const id=(c.querySelector('.sc-id')||{}).textContent, st=(stores||[]).find(x=>x.id===String(id||'').trim()), d=st&&realDataLoaded?getPeriodData(st):null;
    const p=d&&!d.noComparable&&d.vsEur!==null&&d.vsEur!==undefined?d.vsEur:null;
