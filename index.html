@@ -692,6 +692,8 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 @media (max-width:620px){.pl-chip{font-size:12px;padding:6px 9px}}
 /* ─── VISITAS (09/12/2026, identidad corporativa): cuatro bloques ─── */
 .vis-lab{font-size:12px;color:var(--ink-soft)}
+.vis-cerrada{font-size:12px;font-weight:700;color:var(--green)}
+.vis-local.vis-nube{color:#1d5b33;background:#EEF8F1;border-color:#BFE3CB}
 .vis-local{font-size:12.5px;color:#7a4a05;background:#FFF8EB;border:1px solid #F3DDB3;border-radius:10px;padding:9px 12px;margin:0 0 14px}
 .vis-bloques{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:10px}
 .vis-bloques .vis-h{font-size:13px;margin:14px 0 6px}
@@ -1044,7 +1046,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
     <span style="display:flex;gap:8px;align-items:center"><label style="font-size:11px;color:var(--ink-soft)">Semana analizada</label>
      <select id="visSemana" onchange="renderVisitas()" style="background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;font-size:12px;color:var(--ink)"></select></span>
    </div>
-   <div class="vis-local" role="note"><b>Se guarda solo en este navegador.</b> La planificación de visitas todavía no se sincroniza entre dispositivos: en otro ordenador, tablet o navegador no se verá lo que decidas aquí.</div>
+   <div class="vis-local" id="visLocal" role="note"><b>Se guarda solo en este navegador.</b> La planificación de visitas todavía no se sincroniza entre dispositivos: en otro ordenador, tablet o navegador no se verá lo que decidas aquí.</div>
    <div id="visSalida"></div>
   </div>
 
@@ -28526,6 +28528,9 @@ function _visEditable(cal,permiso){
 }
 function _visCambia(cal,id,permiso,cambio,accion,motivo,quien,ahora){
  _visEditable(cal,permiso);
+ // VISITAS SINCRONIZADAS (10/12/2026): una visita realizada queda cerrada.
+ const previa=(cal.visitas||[]).find(v=>v.id===id);
+ if(previa&&previa.estado==='realizada') throw new Error('Esta visita ya está realizada: queda cerrada.');
  const visitas=cal.visitas.map(v=>{
   if(v.id!==id) return v;
   const nueva={...v,...cambio,decidida:true};
@@ -29550,6 +29555,47 @@ let visEstado={lunes:null,analisis:null,calendario:null};
 const VIS_CLAVE='faro_visitas_v1_';
 function _visLeerLocal(k){ try{ const t=localStorage.getItem(VIS_CLAVE+k); return t?JSON.parse(t):null; }catch(e){ return null; } }
 function _visGuardarLocal(k,v){ try{ localStorage.setItem(VIS_CLAVE+k,JSON.stringify(v)); }catch(e){ _faroLog('warn','visitas.guardarLocal',e); } }
+// VISITAS SINCRONIZADAS (10/12/2026): el calendario de cada semana se guarda también en FARO
+// (visitas_faro, una fila por usuario y semana) para verlo en cualquier equipo.
+let visNube={disponible:null};
+// Pura: de dos copias del mismo calendario, la que se cambió más tarde.
+function _visMasReciente(local,nube){
+ if(!nube) return local||null;
+ if(!local) return nube;
+ return String(nube.actualizado||'')>String(local.actualizado||'')?nube:local;
+}
+function _visAvisoNube(){
+ const el=document.getElementById('visLocal'); if(!el) return;
+ if(visNube.disponible){ el.classList.add('vis-nube'); el.innerHTML='<b>Se guarda en FARO.</b> Las visitas se ven igual en cualquier ordenador o tablet con tu usuario. Si cambias la misma semana en dos equipos a la vez, queda el último cambio.'; }
+ else { el.classList.remove('vis-nube'); el.innerHTML='<b>Se guarda solo en este navegador.</b> La planificación de visitas todavía no se sincroniza entre dispositivos: en otro ordenador, tablet o navegador no se verá lo que decidas aquí.'; }
+}
+function _visNubeGuardar(cal){
+ if(!visNube.disponible||!sb||!currentUserId||!cal||!cal.semanaPropuesta) return;
+ sb.from('visitas_faro').upsert({user_id:currentUserId,semana:cal.semanaPropuesta,calendario:cal,updated_at:new Date().toISOString()},{onConflict:'user_id,semana'})
+  .then(r=>{ if(r&&r.error) _faroLog('warn','visitas.nubeGuardar',r.error); },e=>_faroLog('warn','visitas.nubeGuardar',e));
+}
+function _visGuardar(k,cal){
+ const c={...cal,actualizado:new Date().toISOString()};
+ _visGuardarLocal(k,c); _visNubeGuardar(c);
+ return c;
+}
+async function _visNubeCargar(){
+ if(!sb||!currentUserId){ visNube.disponible=false; return; }
+ try{
+  const r=await sb.from('visitas_faro').select('semana,calendario').eq('user_id',currentUserId);
+  if(r.error) throw r.error;
+  visNube.disponible=true;
+  const enNube=new Set();
+  for(const f of r.data||[]){
+   const sem=String(f.semana).slice(0,10), k=_visClaveCal(sem), loc=_visLeerLocal(k), m=_visMasReciente(loc,f.calendario);
+   enNube.add(sem);
+   if(m===loc){ if(loc&&String(loc.actualizado||'')>String((f.calendario||{}).actualizado||'')) _visNubeGuardar(loc); }
+   else _visGuardarLocal(k,m);
+  }
+  // Lo planificado antes en este navegador sube a FARO la primera vez.
+  for(const c of _visCalendariosGuardados()) if(c&&c.semanaPropuesta&&!enNube.has(c.semanaPropuesta)) _visNubeGuardar(c);
+ }catch(e){ visNube.disponible=false; _faroLog('info','visitas.nube',e); }
+}
 function _visClaveCal(lunesProp){ return 'cal_'+(currentUserId||'sin_sesion')+'_'+lunesProp; }
 function _visReglasLocales(){ return _visLeerLocal('reglas_'+(currentUserId||'sin_sesion'))||{}; }
 // Coordinación edita su calendario. Dirección y admin lo consultan.
@@ -29572,6 +29618,7 @@ async function renderVisitas(){
  const lunes=(sel&&sel.value)||_faroUltimaSemanaCerrada(hoy);
  if(!(historicalRowsCache||[]).length){ out.innerHTML='<p class="vis-nota">Todavía no hay datos cargados de tus tiendas. Cuando FARO termine de leer el histórico, vuelve a abrir Visitas.</p>'; return; }
  out.innerHTML='<p class="vis-nota">Analizando la semana…</p>';
+ await _visNubeCargar(); _visAvisoNube();
  let filasFid=[], filasObj=[];
  try{ filasFid=await fidCargar(); }catch(e){ _faroLog('warn','visitas.club',e); }
  try{ filasObj=await psCargaObjetivos([lunes]); }catch(e){ _faroLog('warn','visitas.objetivos',e); }
@@ -29587,8 +29634,7 @@ async function renderVisitas(){
  const firma=a.propuesta.visitas.map(v=>v.tienda+':'+v.prioridad+':'+(v.fecha||'')).join('|')+'#'+a.completa;
  const otrosDias=cal&&(cal.dias||[]).join()!==a.propuesta.dias.join();
  if(!cal||otrosDias||(!cal.definitiva&&(a.completa||cal.firma!==firma))){
-  cal={..._visRegenera(cal,a.propuesta),firma};
-  _visGuardarLocal(clave,cal);
+  cal=_visGuardar(clave,{..._visRegenera(cal,a.propuesta),firma});
  }
  visEstado={lunes,analisis:a,calendario:cal,clave,reglas};
  _visPinta();
@@ -29629,8 +29675,8 @@ function _visPinta(){
   +(v.objetivo?'<div><b>Objetivo:</b> '+E(v.objetivo)+'</div>':'')
   +(v.resultado?'<div><b>Resultado:</b> '+E(v.resultado)+'</div>':'')
   +(v.proximoSeguimiento?'<div><b>Próximo seguimiento:</b> '+_visFechaES(v.proximoSeguimiento)+'</div>':'')
-  +'<div class="vis-acc">'+(v.estado==='propuesta'?btn(v.id,'confirmar','Confirmar'):'')+mover(v)+(v.estado!=='aplazada'?btn(v.id,'aplazar','Aplazar'):'')
-  +(v.estado!=='descartada'?btn(v.id,'descartar','Descartar'):'')+btn(v.id,'objetivo','Objetivo')+btn(v.id,'realizada','Realizada')+'</div></div>';
+  +(v.estado==='realizada'?'<div class="vis-acc"><span class="vis-cerrada">Realizada · cerrada</span></div></div>':'<div class="vis-acc">'+(v.estado==='propuesta'?btn(v.id,'confirmar','Confirmar'):'')+mover(v)+(v.estado!=='aplazada'?btn(v.id,'aplazar','Aplazar'):'')
+  +(v.estado!=='descartada'?btn(v.id,'descartar','Descartar'):'')+btn(v.id,'objetivo','Objetivo')+btn(v.id,'realizada','Realizada')+'</div></div>');
  const activas=v=>v.estado!=='descartada'&&v.estado!=='aplazada';
  const enDia=v=>activas(v)&&v.fecha&&cal.dias.includes(v.fecha);
  // En cada día, primero lo planificado y después lo que recomienda FARO sin confirmar.
@@ -29649,7 +29695,7 @@ function _visPinta(){
  const anadir=edita?'<div class="vis-anadir"><b>Añadir tienda a mano</b> <select id="visManTienda">'+opciones+'</select>'
   +' <select id="visManDia"><option value="">Elige el día…</option>'+cal.dias.map((d,i)=>'<option value="'+d+'">'+etiquetaDia(d,i)+'</option>').join('')+'<option value="__sin">Sin fecha</option></select>'
   +' <input id="visManMotivo" placeholder="Motivo" style="min-width:220px"> <button class="btn btn-g vis-b" onclick="visAnadir()">Añadir</button>'
-  +' <span class="vis-nota" style="margin:0">Si la tienda ya está en el calendario, se mueve a ese día: no se duplica.</span>'
+  +' <span class="vis-nota" style="margin:0">Si FARO ya la recomendaba, pasa a ese día. Si ya tenía una visita otro día, se añade otra.</span>'
   +' <button class="btn btn-p vis-b" onclick="visMarcarRevisada()">Marcar propuesta como revisada</button></div>':'';
  const R=_visReglas(visEstado.reglas);
  const reglasHtml='<details class="vis-reglas"><summary>Reglas de prioridad (configurables)</summary><p class="vis-nota">Valores por defecto documentados en VIS_REGLAS_DEFECTO. Los cambios se guardan solo en este navegador.</p>'
@@ -29672,8 +29718,7 @@ function _visPinta(){
 function _visAplica(fn){
  try{
   const nuevo=fn(visEstado.calendario);
-  visEstado.calendario=nuevo;
-  _visGuardarLocal(visEstado.clave,nuevo);
+  visEstado.calendario=_visGuardar(visEstado.clave,nuevo);
   _visPinta();
  }catch(e){ alert(e.message||e); }
 }
