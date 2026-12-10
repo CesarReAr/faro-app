@@ -28563,13 +28563,18 @@ function visMoverDia(cal,id,fecha,permiso,quien,ahora){
 }
 // Añadir a mano (07/12/2026): si la tienda ya está en el calendario, se mueve al día
 // elegido (y se recupera si estaba aplazada o descartada); no se duplica.
+// VARIAS VISITAS A LA MISMA TIENDA (10/12/2026): si ya tiene una visita decidida con día, se añade otra
+// (p. ej. dos visitas en la semana); la misma tienda dos veces el mismo día, no.
 function visAnadirManual(cal,tienda,nombre,fecha,motivo,permiso,tiendasArea,quien,ahora){
  _visEditable(cal,permiso);
  if(!(tiendasArea||[]).includes(tienda)) throw new Error('Solo puedes añadir tiendas de tu área.');
  const m=_visMotivoObligatorio(motivo,'añadir la tienda');
  if(fecha&&!(cal.dias||[]).includes(fecha)) throw new Error('Elige un día de la semana del calendario.');
  const ya=(cal.visitas||[]).filter(v=>v.tienda===tienda);
- const existente=ya.find(v=>v.estado!=='descartada'&&v.estado!=='aplazada')||ya[0];
+ const activas=ya.filter(v=>v.estado!=='descartada'&&v.estado!=='aplazada');
+ if(fecha&&activas.some(v=>v.fecha===fecha&&v.estado!=='propuesta')) throw new Error('Esa tienda ya tiene una visita ese día.');
+ const reutilizable=activas.find(v=>v.estado==='propuesta'||!v.fecha)||(activas.length?null:ya[0]);
+ const existente=reutilizable||null;
  if(existente) return _visCambia(cal,existente.id,permiso,
   {fecha:fecha||null,estado:existente.estado==='realizada'?'realizada':'confirmada',motivoCambio:m},'añadir a mano (ya estaba)',m,quien,ahora);
  const n=ya.length;
