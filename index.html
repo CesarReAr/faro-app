@@ -403,6 +403,24 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .com-msg.ok{background:var(--green-bg);color:var(--green)}
 .com-msg.err{background:var(--red-bg);color:var(--red)}
 .com-msg.info{background:var(--blue-bg);color:var(--accent)}
+/* ACUERDOS Y NOVEDADES DE COMUNICACIONES (10/12/2026) */
+.nb-nuevo{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--rosa);color:#fff;font-size:11px;font-weight:800;line-height:1}
+.com-nuevo{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:var(--rosa);color:#fff;font-size:10px;font-weight:800;vertical-align:middle;letter-spacing:.02em}
+.acu-doc{grid-column:1 / -1}
+.acu-doc:empty{display:none}
+.acu-doc-tit{font-size:11px;font-weight:800;color:var(--ink-soft);margin:2px 0 4px}
+.acu-linea{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 10px;border-left:3px solid var(--accent);background:var(--bg);border-radius:0 6px 6px 0;margin-bottom:6px}
+.acu-linea.vencido{border-left-color:var(--red)}
+.acu-linea.acu-hecho,.acu-linea.acu-anulado{opacity:.65;border-left-color:var(--rule)}
+.acu-txt{font-size:13px;font-weight:700;color:var(--ink)}
+.acu-meta{font-size:11px;color:var(--ink-soft);margin-top:2px}
+.acu-venc{color:var(--red)}
+.acu-acc{display:flex;gap:6px;flex-shrink:0}
+.acu-area{background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);padding:10px 14px;margin-bottom:12px}
+.acu-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.acu-cerr summary{cursor:pointer;font-size:12px;color:var(--ink-soft);margin-top:4px}
+.acu-nota{font-size:11px;color:var(--ink-soft);margin:6px 0 0}
+@media (max-width:700px){.acu-linea{flex-direction:column;align-items:flex-start}}
 .com-caduca{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
 .com-grupo{margin-bottom:var(--s3)}
 .com-lista{background:var(--bg-card);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
@@ -958,6 +976,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
     <div id="cmesCuerpo"></div>
    </details>
    <div id="areaPromoBanner" style="display:none;margin-bottom:12px"></div>
+   <div id="maAcuerdos" class="no-print"></div>
    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
     <div class="st" id="resumenTitulo" style="flex:1">Resumen del área</div>
     <button class="btn btn-g no-print" style="font-size:11px;padding:5px 10px" title="Total frente al año pasado de lo que llevamos de dato" onclick="openAcumulado('AREA')">Ver acumulado del área</button>
@@ -2990,7 +3009,7 @@ function showTab(id, btn){
  if(id==='plan')     renderPlanSemanal();
  if(id==='promociones') renderPromotions();
  if(id==='ficheros') renderUL();
- if(id==='comunicaciones') comRender();
+ if(id==='comunicaciones') comAbrirPestana();
  renderAmbitoBar();
  loadPromotionsFromSupabase().then(()=>{renderAreaPromoBanner();});
 }
@@ -30019,7 +30038,10 @@ async function showApp(){
  // Reparto por días (A5): venta diaria del año pasado y calendario de cada tienda, para Mi Área.
  await Promise.all([rdRecargar(),calRecargar()]);
  await loadHistoricalState();
-
+ // ACUERDOS Y NOVEDADES DE COMUNICACIONES (10/12/2026): sin bloquear la entrada.
+ acuCargar().then(acuPintaArea);
+ comNovedadesContar();
+ if(!window._comNovIntervalo) window._comNovIntervalo=setInterval(comNovedadesContar,15*60*1000);
 }
 
 async function doLogin(){
@@ -30297,6 +30319,177 @@ function comDuplicado(filas,sha){
  return (filas||[]).find(f=>!f.retirado_en&&f.sha256===sha)||null;
 }
 
+// ─── ACUERDOS Y NOVEDADES DE COMUNICACIONES (10/12/2026)
+// Novedades: documentos que otros han subido desde la última vez que abriste Comunicaciones
+// (se recuerda en este navegador). Acuerdos: lo que apuntas de una reunión, con responsable y
+// fecha; solo los ves tú (tabla acuerdos_faro) y los pendientes salen en Mi Área.
+let acuerdos=[], acuDisponible=null, acuForm=null, comNuevosIds=new Set();
+const COM_NOVEDADES_DIAS=14;
+function _comClaveVisto(){
+ return 'faro_com_visto_'+(typeof currentUserId!=='undefined'&&currentUserId||'sin_sesion');
+}
+function _comVistoLeer(){
+ try{ return localStorage.getItem(_comClaveVisto()); }catch(e){ return null; }
+}
+function _comVistoGuardar(ts){
+ try{ localStorage.setItem(_comClaveVisto(),ts); }catch(e){}
+}
+function _comVistoODefecto(ahora){
+ return _comVistoLeer()||new Date((ahora||Date.now())-COM_NOVEDADES_DIAS*864e5).toISOString();
+}
+// Pura: documento_id de lo subido por otros después de «visto» y no retirado.
+function comNuevos(filas,uid,visto){
+ const out=new Set(), v=visto?Date.parse(visto):NaN;
+ for(const f of filas||[]){
+  if(!f||f.retirado_en||!f.subido_en||(uid&&f.subido_por===uid)) continue;
+  if(isNaN(v)||Date.parse(f.subido_en)>v) out.add(f.documento_id);
+ }
+ return out;
+}
+function comBadgePinta(n){
+ const b=[...document.querySelectorAll('.nb')].find(x=>/showTab\('comunicaciones'/.test(x.getAttribute('onclick')||''));
+ if(!b) return;
+ let el=b.querySelector('.nb-nuevo');
+ if(!n){ if(el) el.remove(); return; }
+ if(!el){ el=document.createElement('span'); el.className='nb-nuevo'; b.appendChild(el); }
+ el.textContent=n>99?'99+':String(n);
+ el.title=n+(n===1?' documento nuevo':' documentos nuevos');
+}
+async function comNovedadesContar(){
+ if(typeof sb==='undefined'||!sb||!currentUserId||!comRolActual()) return 0;
+ const visto=_comVistoODefecto();
+ try{
+  const r=await sb.from('documentos_faro').select('documento_id,subido_por,subido_en,retirado_en').gt('subido_en',visto).is('retirado_en',null);
+  if(r.error) throw r.error;
+  const n=comNuevos(r.data,currentUserId,visto).size;
+  comBadgePinta(n);
+  return n;
+ }catch(e){ _faroLog('info','comNovedadesContar',e); return 0; }
+}
+// Al abrir la pestaña: marca «Nuevo» lo que no habías visto y apaga el aviso del menú.
+async function comAbrirPestana(){
+ const visto=_comVistoODefecto();
+ const hayAviso=!!document.querySelector('.nb .nb-nuevo');
+ if(acuDisponible===null) await acuCargar();
+ await comRender(hayAviso);
+ if(comEstado!=='listo') return;
+ comNuevosIds=comNuevos(comFilas,currentUserId,visto);
+ _comVistoGuardar(new Date().toISOString());
+ comBadgePinta(0);
+ if(comNuevosIds.size){ const l=document.getElementById('comLista'); if(l) l.innerHTML=comListaHtml(comRolActual()); }
+}
+async function acuCargar(){
+ if(typeof sb==='undefined'||!sb||!currentUserId) return acuerdos;
+ try{
+  const r=await sb.from('acuerdos_faro').select('*').order('creado_en',{ascending:false});
+  if(r.error) throw r.error;
+  acuerdos=r.data||[]; acuDisponible=true;
+ }catch(e){ acuerdos=[]; acuDisponible=false; _faroLog('info','acuCargar',e); }
+ return acuerdos;
+}
+function acuFechaES(iso){
+ const s=String(iso||'').slice(0,10);
+ return /^\d{4}-\d{2}-\d{2}$/.test(s)?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
+}
+// Pura: los pendientes, primero los vencidos y por fecha límite; sin fecha, al final.
+function acuPendientes(lista,hoy){
+ return (lista||[]).filter(a=>a&&a.estado==='pendiente')
+  .map(a=>({...a,vencido:!!(a.fecha_limite&&hoy&&String(a.fecha_limite)<hoy)}))
+  .sort((a,b)=>(a.fecha_limite?0:1)-(b.fecha_limite?0:1)||String(a.fecha_limite||'').localeCompare(String(b.fecha_limite||''))||String(a.creado_en||'').localeCompare(String(b.creado_en||'')));
+}
+// Pura: valida el formulario y devuelve la fila a guardar.
+function acuValidar(f){
+ const texto=String(f&&f.texto||'').trim(), responsable=String(f&&f.responsable||'').trim(), fecha=String(f&&f.fecha||'').trim();
+ if(!texto) return {error:'Escribe el acuerdo.'};
+ if(texto.length>300) return {error:'El acuerdo no puede pasar de 300 caracteres.'};
+ if(responsable.length>80) return {error:'El responsable no puede pasar de 80 caracteres.'};
+ if(fecha&&!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return {error:'La fecha límite no es válida.'};
+ return {fila:{texto,responsable:responsable||null,fecha_limite:fecha||null,documento_id:f.documento_id||null,
+  documento_titulo:f.documento_titulo?String(f.documento_titulo).slice(0,200):null}};
+}
+function acuLineaHtml(a,hoy,conOrigen){
+ const E=comEsc, id=E(JSON.stringify(a.id));
+ const venc=a.estado==='pendiente'&&a.fecha_limite&&String(a.fecha_limite)<hoy;
+ const meta=[a.responsable?'Responsable: '+E(a.responsable):'',
+  a.fecha_limite&&a.estado==='pendiente'?(venc?'<b class="acu-venc">Vencido el '+acuFechaES(a.fecha_limite)+'</b>':'Para el '+acuFechaES(a.fecha_limite)):'',
+  conOrigen?(a.documento_titulo?'De: '+E(a.documento_titulo):'Sin documento'):'',
+  a.estado==='hecho'?'Hecho el '+acuFechaES(a.cerrado_en):'', a.estado==='anulado'?'Anulado':''].filter(Boolean).join(' · ');
+ const acc=a.estado==='pendiente'
+  ?'<button class="btn btn-p btn-sm" onclick="acuCambiar('+id+',\'hecho\')">Hecho</button><button class="btn btn-g btn-sm" onclick="acuCambiar('+id+',\'anulado\')">Anular</button>'
+  :(a.estado==='hecho'?'<button class="btn btn-g btn-sm" onclick="acuCambiar('+id+',\'pendiente\')">Reabrir</button>':'');
+ return '<div class="acu-linea acu-'+E(a.estado)+(venc?' vencido':'')+'"><div><div class="acu-txt">'+E(a.texto)+'</div>'+(meta?'<div class="acu-meta">'+meta+'</div>':'')+'</div><div class="acu-acc">'+acc+'</div></div>';
+}
+function acuDocHtml(d){
+ if(!acuDisponible||!d) return '';
+ const hoy=_dateISO(new Date());
+ const suyos=(acuerdos||[]).filter(a=>a.documento_id&&a.documento_id===d.documento_id&&a.estado!=='anulado');
+ if(!suyos.length) return '';
+ const pend=suyos.filter(a=>a.estado==='pendiente').length;
+ return '<div class="acu-doc"><div class="acu-doc-tit">Mis acuerdos de este documento · '+pend+' pendiente'+(pend===1?'':'s')+' de '+suyos.length+'</div>'+suyos.map(a=>acuLineaHtml(a,hoy,false)).join('')+'</div>';
+}
+function acuComHtml(){
+ if(!acuDisponible) return '';
+ const hoy=_dateISO(new Date()), p=acuPendientes(acuerdos,hoy), cerr=(acuerdos||[]).filter(a=>a.estado!=='pendiente');
+ return '<div class="acu-area acu-com"><div class="acu-cab"><div class="st">Mis acuerdos · '+(p.length?p.length+' pendiente'+(p.length===1?'':'s'):'ninguno pendiente')+'</div><button class="btn btn-g btn-sm" onclick="acuAbrir(null)">+ Acuerdo sin documento</button></div>'
+  +(p.length?p.map(a=>acuLineaHtml(a,hoy,true)).join(''):'<div class="acu-meta">Apunta lo acordado en una reunión con «+ Acuerdo» en su documento. Solo lo ves tú y sale en Mi Área hasta que lo marques como hecho.</div>')
+  +(cerr.length?'<details class="acu-cerr"><summary>Hechos y anulados · '+cerr.length+'</summary>'+cerr.slice(0,30).map(a=>acuLineaHtml(a,hoy,true)).join('')+'</details>':'')+'</div>';
+}
+function acuPintaArea(){
+ const el=document.getElementById('maAcuerdos'); if(!el) return;
+ if(!acuDisponible){ el.innerHTML=''; return; }
+ const hoy=_dateISO(new Date()), p=acuPendientes(acuerdos,hoy);
+ if(!p.length){ el.innerHTML=''; return; }
+ const venc=p.filter(a=>a.vencido).length;
+ el.innerHTML='<section class="acu-area"><div class="acu-cab"><div class="st">Acuerdos pendientes · '+p.length+(venc?' <span class="acu-venc">('+venc+' vencido'+(venc===1?'':'s')+')</span>':'')+'</div>'
+  +'<button class="btn btn-g btn-sm" onclick="showTab(\'comunicaciones\',[...document.querySelectorAll(\'.nb\')].find(b=>/Comunicaciones/.test(b.textContent)))">Ver en Comunicaciones</button></div>'
+  +p.slice(0,6).map(a=>acuLineaHtml(a,hoy,true)).join('')
+  +(p.length>6?'<div class="acu-meta">Y '+(p.length-6)+' más en Comunicaciones.</div>':'')+'</section>';
+}
+function acuAbrir(documentoId){
+ if(!acuDisponible) return;
+ const d=documentoId?comVigentes(comFilas,true).find(x=>x.documento_id===documentoId):null;
+ acuForm={documento_id:documentoId||null,documento_titulo:d?d.titulo:null};
+ const el=document.getElementById('comForm'); if(!el) return;
+ el.innerHTML='<div class="com-form"><h3>Nuevo acuerdo'+(d?' · '+comEsc(d.titulo):' sin documento')+'</h3><div class="com-rej">'
+  +'<label class="ancho">Acuerdo<input id="acuTexto" maxlength="300" placeholder="Qué se ha acordado"></label>'
+  +'<label>Responsable<input id="acuResp" maxlength="80" placeholder="Quién se encarga (persona o tienda)"></label>'
+  +'<label>Fecha límite<input id="acuFecha" type="date"></label>'
+  +'</div><div id="acuMsg"></div><div class="com-nota">Solo lo ves tú. Sale en Mi Área hasta que lo marques como hecho.</div>'
+  +'<div class="com-pie"><button class="btn btn-g" onclick="acuCerrar()">Cancelar</button><button class="btn btn-p" onclick="acuGuardar()">Guardar acuerdo</button></div></div>';
+ comAviso('','');
+ el.scrollIntoView&&el.scrollIntoView({behavior:'smooth',block:'start'});
+ const t=document.getElementById('acuTexto'); if(t) t.focus();
+}
+function acuCerrar(){
+ acuForm=null; const el=document.getElementById('comForm'); if(el) el.innerHTML='';
+}
+function acuRefrescar(){
+ acuPintaArea();
+ const tab=document.getElementById('tab-comunicaciones');
+ if(tab&&tab.classList.contains('active')&&comEstado==='listo') comRender();
+}
+async function acuGuardar(){
+ const val=id=>(document.getElementById(id)||{}).value;
+ const v=acuValidar({...(acuForm||{}),texto:val('acuTexto'),responsable:val('acuResp'),fecha:val('acuFecha')});
+ const m=document.getElementById('acuMsg');
+ if(v.error){ if(m) m.innerHTML='<div class="com-msg err">'+comEsc(v.error)+'</div>'; return; }
+ try{
+  const r=await sb.from('acuerdos_faro').insert([v.fila]).select('id');
+  if(r.error) throw r.error;
+  if((r.data||[]).length!==1) throw new Error('Supabase no ha confirmado el guardado');
+  await acuCargar(); acuCerrar(); acuRefrescar(); comAviso('ok','Acuerdo guardado.');
+ }catch(e){ _faroLog('error','acuGuardar',e); if(m) m.innerHTML='<div class="com-msg err">No se ha guardado: '+comEsc(_persistErrorText(e))+'</div>'; }
+}
+async function acuCambiar(id,estado){
+ if(!['hecho','anulado','pendiente'].includes(estado)) return;
+ try{
+  const r=await sb.from('acuerdos_faro').update({estado,cerrado_en:estado==='pendiente'?null:new Date().toISOString()}).eq('id',id).select('id');
+  if(r.error) throw r.error;
+  if((r.data||[]).length!==1) throw new Error('Supabase no ha confirmado el cambio');
+  await acuCargar(); acuRefrescar();
+ }catch(e){ _faroLog('error','acuCambiar',e); alert('No se ha guardado el cambio: '+_persistErrorText(e)); }
+}
+
 function comRolActual(){
  return comRolDe(typeof faroPermisos!=='undefined'&&faroPermisos?faroPermisos.rol:null);
 }
@@ -30341,7 +30534,7 @@ async function comRender(recargar){
  if(comEstado==='sin_activar'){ cuerpo.innerHTML='<div class="com-vacio">Este apartado está preparado, pero falta activarlo en Supabase.</div>'; document.getElementById('comBtnSubir').style.display='none'; return; }
  if(comEstado==='error'){ cuerpo.innerHTML='<div class="com-vacio">No se han podido leer las comunicaciones. Vuelve a intentarlo en un momento. <button class="btn btn-g btn-sm" onclick="comRender(true)">Reintentar</button></div>'; return; }
  document.getElementById('comBtnSubir').style.display=comCatsSubibles(rol,comCats).length?'':'none';
- cuerpo.innerHTML=comCaducadosHtml(rol)+comFiltrosHtml(rol)+'<div id="comLista">'+comListaHtml(rol)+'</div>';
+ cuerpo.innerHTML=comCaducadosHtml(rol)+acuComHtml()+comFiltrosHtml(rol)+'<div id="comLista">'+comListaHtml(rol)+'</div>';
 }
 // Aviso del admin: documentos caducados que se pueden eliminar para liberar espacio (siempre con confirmación).
 function comCaducadosHtml(rol){
@@ -30395,14 +30588,15 @@ function comDocHtml(d,rol,cat){
  acc.push('<button class="btn btn-p btn-sm" onclick="comAbrir('+id+',true)">Descargar</button>');
  if(d.versiones.length>1) acc.push('<button class="btn btn-g btn-sm" onclick="comVersiones('+doc+')">Versiones ('+d.versiones.length+')</button>');
  if(cat&&comPuedeVersionar(rol,cat,d,uid,comTiendas.map(x=>x.tienda))) acc.push('<button class="btn btn-g btn-sm" onclick="comAbrirSubida('+doc+')">Nueva versión</button>');
+ if(acuDisponible) acc.push('<button class="btn btn-g btn-sm" onclick="acuAbrir('+doc+')">+ Acuerdo</button>');
  if(comPuedeRetirar(rol,d,uid)) acc.push('<button class="btn btn-g btn-sm" onclick="comRetirar('+id+')">Retirar</button>');
  const vers=comAbiertos.has(d.documento_id)?'<div class="com-vers"><table>'+d.versiones.map(v=>'<tr><td><b>v'+v.version+'</b></td><td>'+comEsc(v.nombre_original)+' · '+comTamTxt(v.tamano)+'</td><td>'+comEsc(v.subido_nombre||'—')+', '+comFechaTxt(v.subido_en)+'</td><td>'
   +(v.retirado_en?'Retirada el '+comFechaTxt(v.retirado_en):(v.id===d.id?'Vigente':''))+'</td><td>'
   +(v.id!==d.id?'<button class="btn btn-g btn-sm" onclick="comAbrir('+comEsc(JSON.stringify(v.id))+',true)">Descargar</button>':'')+'</td></tr>').join('')+'</table></div>':'';
- return '<div class="com-doc'+(d.retirado?' retirado':'')+'"><div class="com-tipo '+t.clase+'">'+t.etiqueta+'</div><div><div class="com-tit">'+comEsc(d.titulo)+(d.retirado?' · retirado':'')+'</div>'
+ return '<div class="com-doc'+(d.retirado?' retirado':'')+'"><div class="com-tipo '+t.clase+'">'+t.etiqueta+'</div><div><div class="com-tit">'+comEsc(d.titulo)+(d.retirado?' · retirado':'')+(comNuevosIds.has(d.documento_id)&&!d.retirado?'<span class="com-nuevo">Nuevo</span>':'')+'</div>'
   +'<div class="com-meta"><span class="com-cat">'+comEsc(cat?cat.nombre:d.categoria)+'</span>'+comEsc(comPeriodoTxt(d))+' · '+comEsc(comAmbitoTxt(d))+' · v'+d.version+' · '+comTamTxt(d.tamano)+'<br>Subido por '+comEsc(d.subido_nombre||'—')+' el '+comFechaTxt(d.subido_en)
   +(comConservaTxt(d,cat,new Date())?' · '+comEsc(comConservaTxt(d,cat,new Date())):'')
-  +((d.etiquetas||[]).length?' · '+d.etiquetas.map(comEsc).join(', '):'')+'</div></div><div class="com-acc">'+acc.join('')+'</div>'+vers+'</div>';
+  +((d.etiquetas||[]).length?' · '+d.etiquetas.map(comEsc).join(', '):'')+'</div></div><div class="com-acc">'+acc.join('')+'</div>'+vers+acuDocHtml(d)+'</div>';
 }
 function comSetFiltro(k,v,soloLista){
  comFiltro={...comFiltro,[k]:v};
