@@ -29613,7 +29613,12 @@ async function renderVisitas(){
  const sel=document.getElementById('visSemana');
  if(sel&&!sel.options.length){
   const ult=_faroUltimaSemanaCerrada(hoy);
-  for(let k=0;k<8;k++){ const l=_visSumaDias(ult,-7*k); const o=document.createElement('option'); o.value=l; o.textContent='Semana '+_isoWeek(l)+' · del '+_visFechaES(l).slice(0,5)+' al '+_visFechaES(_visSumaDias(l,5)).slice(0,5); sel.appendChild(o); }
+  // PLANIFICAR LA SEMANA SIGUIENTE (10/12/2026): la semana en curso también se puede analizar, para planificar ya
+  // las visitas de la semana siguiente (recomendación provisional; lo decidido a mano se conserva).
+  const enCurso=_visLunes(hoy);
+  const etq=l=>'Semana '+_isoWeek(l)+' · del '+_visFechaES(l).slice(0,5)+' al '+_visFechaES(_visSumaDias(l,5)).slice(0,5)+' → visitas del '+_visFechaES(_visSumaDias(l,7)).slice(0,5)+' al '+_visFechaES(_visSumaDias(l,12)).slice(0,5);
+  if(enCurso!==ult){ const o=document.createElement('option'); o.value=enCurso; o.textContent=etq(enCurso)+' (en curso, provisional)'; sel.appendChild(o); }
+  for(let k=0;k<8;k++){ const l=_visSumaDias(ult,-7*k); const o=document.createElement('option'); o.value=l; o.textContent=etq(l); if(k===0) o.selected=true; sel.appendChild(o); }
  }
  const lunes=(sel&&sel.value)||_faroUltimaSemanaCerrada(hoy);
  if(!(historicalRowsCache||[]).length){ out.innerHTML='<p class="vis-nota">Todavía no hay datos cargados de tus tiendas. Cuando FARO termine de leer el histórico, vuelve a abrir Visitas.</p>'; return; }
