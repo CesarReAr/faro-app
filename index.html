@@ -142,9 +142,11 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .sc-pct{font-size:28px;font-weight:800;line-height:1;margin-bottom:6px;font-variant-numeric:tabular-nums;letter-spacing:-.4px}
 .sc-eur{font-size:12px;color:var(--ink-soft);margin-bottom:var(--s2);font-variant-numeric:tabular-nums}
 .sc-rows{display:flex;flex-direction:column;gap:6px}
-.sc-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:10px;row-gap:1px}
-.sc-k{font-size:12px;color:var(--ink-soft);flex:0 1 auto;overflow-wrap:break-word}
-.sc-v{font-size:13px;font-weight:600;color:var(--ink-mid);flex:0 1 auto;min-width:0;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.sc-row{display:grid;grid-template-columns:minmax(0,1fr) auto 5.4em;align-items:baseline;column-gap:10px;row-gap:1px}
+.sc-k{font-size:12px;color:var(--ink-soft);min-width:0;overflow-wrap:break-word}
+.sc-v{font-size:13px;font-weight:600;color:var(--ink-mid);min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+.sc-row>.sc-v:last-child{grid-column:2 / 4}
+.sc-d{font-size:13px;font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sc-diag{margin-top:var(--s2);padding:5px 8px;border-radius:5px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
 .dg{background:var(--green-bg);color:var(--green)}
 .dr{background:var(--red-bg);color:var(--red)}
@@ -3052,15 +3054,16 @@ function _fichaLineasVenta(d,pct,desvEur,pctColor){
  const nc=(d.noComparables||[]);
  const pctTotal=(_historyValid(d.sales)&&Number(d.salesLY))?_pct(d.sales,d.salesLY):null;
  const desvTotal=(_historyValid(d.sales)&&_historyValid(d.salesLY))?Number(d.sales)-Number(d.salesLY):null;
- const fila=(k,v,titulo)=>`<div class="sc-row"${titulo?` title="${_persistEsc(titulo)}"`:''}><span class="sc-k">${k}</span><span class="sc-v">${v}</span></div>`;
- const par=(e,p,c)=>`${fmtEur(e)}&nbsp;&nbsp;<b style="color:var(--${c})">${fmt(p)}</b>`;
- if(!nc.length) return fila('LY',_eur0(d.salesLY))+fila('vs LY',par(desvEur,pct,pctColor));
+ // 11/12/2026 (coordinación): una cifra por casilla. Los euros en su columna y el % en otra, alineada.
+ const fila=(k,v,titulo,dv)=>`<div class="sc-row"${titulo?` title="${_persistEsc(titulo)}"`:''}><span class="sc-k">${k}</span><span class="sc-v">${v}</span>${dv||''}</div>`;
+ const filaPar=(k,e,p,c,titulo)=>fila(k,fmtEur(e),titulo,`<span class="sc-d" style="color:var(--${c})">${fmt(p)}</span>`);
+ if(!nc.length) return fila('LY',_eur0(d.salesLY),'','<span class="sc-d"></span>')+filaPar('vs LY',desvEur,pct,pctColor);
  const motivo=nc.map(x=>(x.fecha?x.fecha.slice(8,10)+'/'+x.fecha.slice(5,7)+' ':'')+_etiquetaComparabilidad(x.comparabilidad)).join(' · ');
  // Festivo general del área: el motivo ya lo da el aviso del área; si es de una
  // sola tienda, se deja al pasar el ratón por la fila comparable.
- return fila('LY',_eur0(d.salesLY))
-  +fila('vs LY',par(desvTotal,pctTotal,color(pctTotal)))
-  +fila(_rotuloComparable(nc),par(desvEur,pct,pctColor),faroCalendarioGeneral?'':'Fuera del %: '+motivo);
+ return fila('LY',_eur0(d.salesLY),'','<span class="sc-d"></span>')
+  +filaPar('vs LY',desvTotal,pctTotal,color(pctTotal))
+  +filaPar(_rotuloComparable(nc),desvEur,pct,pctColor,faroCalendarioGeneral?'':'Fuera del %: '+motivo);
 }
 
 function buildSG(s){
@@ -3105,17 +3108,17 @@ function buildSG(s){
   <div class="sc-eur">${d.noComparable?`<b style="color:var(--ink-soft)">No comparable</b> · ${_etiquetaComparabilidad(d.comparabilidad)}${currentPeriod==='ayer'&&latestHistoryDate?' · día '+latestHistoryDate.slice(8,10)+'/'+latestHistoryDate.slice(5,7):''} · LY ${_eur0(d.salesLY)}`:''}</div>${d.noComparable?'':`<div class="sc-rows" style="margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--rule)">${_fichaLineasVenta(d,pct,desvEur,pctColor)}${omLineaTienda(s.id,d)}${odLineaTienda(s.id,d)}</div>`}${d.manual_estado?`<div class="sc-eur" style="font-size:12px;font-weight:700;color:${d.manual_estado==='validado'?'var(--ink-faint)':'#92400e'}">${_persistEsc(_textoManual(d))}</div>`:''}
   <div class="sc-rows">
    ${_scFilaTickets(d)}
-   <div class="sc-row"><span class="sc-k">AOV</span><span class="sc-v" title="LY ${valOrDash(d.aovLY,2,'€')}">${valOrDash(d.aov,2,'€')}${d.aovLY!==null&&d.aovLY!==undefined?` · <b style="${_pct(d.aov,d.aovLY)>=0?'color:var(--green)':'color:var(--red)'}">${fmt(_pct(d.aov,d.aovLY))}</b>`:''}</span></div>
-   <div class="sc-row"><span class="sc-k">UPT</span><span class="sc-v" title="LY ${valOrDash(d.uptLY,2)}">${valOrDash(d.upt,2)}${d.uptLY!==null&&d.uptLY!==undefined?` · <b style="${_pct(d.upt,d.uptLY)>=0?'color:var(--green)':'color:var(--red)'}">${fmt(_pct(d.upt,d.uptLY))}</b>`:''}</span></div>
+   <div class="sc-row"><span class="sc-k">AOV</span><span class="sc-v" title="LY ${valOrDash(d.aovLY,2,'€')}">${valOrDash(d.aov,2,'€')}</span>${_scVar(d.aovLY!==null&&d.aovLY!==undefined?_pct(d.aov,d.aovLY):null)}</div>
+   <div class="sc-row"><span class="sc-k">UPT</span><span class="sc-v" title="LY ${valOrDash(d.uptLY,2)}">${valOrDash(d.upt,2)}</span>${_scVar(d.uptLY!==null&&d.uptLY!==undefined?_pct(d.upt,d.uptLY):null)}</div>
    ${_scFilasContador(s.id,d)}${currentPeriod==='mes'?`
    <div class="sc-row"><span class="sc-k">Club</span><span class="sc-v" style="${
       d.club===null||d.club===undefined
         ? 'color:var(--ink-faint)'
         : (Number(d.club)<60?'color:var(--red);font-weight:800':'color:var(--green);font-weight:800')
-    }">${clubTxt}</span></div>
-   <div class="sc-row"><span class="sc-k">Marcas Verdes</span><span class="sc-v">${d.mv==null?'Pend.':fmt(d.mv)}</span></div>${mmvLineaTienda(s.id,d)}
-   <div class="sc-row"><span class="sc-k">Selectivo</span><span class="sc-v">${d.sel==null?'Pend.':fmt(d.sel)}</span></div>
-   <div class="sc-row"><span class="sc-k">Marcas Oportunidad</span><span class="sc-v">${d.ocas==null?'Pend.':fmt(d.ocas)}</span></div>`:''}
+    }">${clubTxt}</span><span class="sc-d"></span></div>
+   <div class="sc-row"><span class="sc-k">Marcas Verdes</span>${d.mv==null?'<span class="sc-v">Pend.</span>':'<span class="sc-v"></span><span class="sc-d" style="color:var(--ink-mid)">'+fmt(d.mv)+'</span>'}</div>${mmvLineaTienda(s.id,d)}
+   <div class="sc-row"><span class="sc-k">Selectivo</span>${d.sel==null?'<span class="sc-v">Pend.</span>':'<span class="sc-v"></span><span class="sc-d" style="color:var(--ink-mid)">'+fmt(d.sel)+'</span>'}</div>
+   <div class="sc-row"><span class="sc-k">Marcas Oportunidad</span>${d.ocas==null?'<span class="sc-v">Pend.</span>':'<span class="sc-v"></span><span class="sc-d" style="color:var(--ink-mid)">'+fmt(d.ocas)+'</span>'}</div>`:''}
    ${incLineaTarjeta(s.id)}
   </div>
   <div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
@@ -3132,14 +3135,15 @@ function buildSG(s){
 // conversión. Club, Marcas Verdes, Selectivo y Oportunidad solo en Acum. Mes,
 // que es donde llegan. Sin dato no se pinta la fila: nunca un 0 inventado.
 function _scVar(p,puntos){
- if(p===null||p===undefined||!Number.isFinite(Number(p))) return '';
+ if(p===null||p===undefined||!Number.isFinite(Number(p))) return '<span class="sc-d"></span>';
  const txt=puntos?((p>0?'+':'')+Number(p).toFixed(1).replace('.',',')+' pts'):fmt(p);
- return ` · <b style="color:var(--${p>=0?'green':'red'})">${txt}</b>`;
+ // 11/12/2026: la variación va en su propia casilla (columna de la derecha), nunca pegada a la cifra.
+ return `<span class="sc-d" style="color:var(--${p>=0?'green':'red'})">${txt}</span>`;
 }
 function _scFilaTickets(d){
  if(!_historyValid(d.tick)) return '';
  const ly=_historyValid(d.tickLY)?_milesES(d.tickLY):'—';
- return `<div class="sc-row"><span class="sc-k">Tickets</span><span class="sc-v" title="LY ${ly}">${_milesES(d.tick)}${_scVar(d.vsTick)}</span></div>`;
+ return `<div class="sc-row"><span class="sc-k">Tickets</span><span class="sc-v" title="LY ${ly}">${_milesES(d.tick)}</span>${_scVar(d.vsTick)}</div>`;
 }
 function _scFilasContador(id,d){
  if((TREND_NO_APLICA[id]||[]).includes('entradas')) return '';
@@ -3151,7 +3155,7 @@ function _scFilasContador(id,d){
  // porque se calcula con los mismos días.
  let h=(currentPeriod==='mes'||currentPeriod==='ano')
   ?'<div class="sc-row"><span class="sc-k">Entradas</span><span class="sc-v" style="color:var(--ink-faint);font-weight:400">al cerrar el mes</span></div>'
-  :`<div class="sc-row"><span class="sc-k">Entradas</span><span class="sc-v" title="LY ${lyOk?_milesES(d.entradasLY):'—'}">${_milesES(d.entradas)}${lyOk?_scVar(_pct(d.entradas,d.entradasLY)):''}</span></div>`;
+  :`<div class="sc-row"><span class="sc-k">Entradas</span><span class="sc-v" title="LY ${lyOk?_milesES(d.entradasLY):'—'}">${_milesES(d.entradas)}</span>${_scVar(lyOk?_pct(d.entradas,d.entradasLY):null)}</div>`;
  // Conversión con tickets y entradas de los mismos días (misma regla que Dirección).
  const c=_dirConversionDe(d,id);
  if(c&&c.ent>0){
@@ -3159,7 +3163,7 @@ function _scFilasContador(id,d){
   // Días de FollowUp con los que está hecha (14/10/2026): en semana y mes.
   const nd=(currentPeriod!=='ayer'&&Number.isFinite(Number(d.convDias))&&Number(d.convDias)>0)?Number(d.convDias):null;
   const etq=nd===null?'Conversión':`Conversión <span style="font-weight:400;color:var(--ink-faint)">(${nd} ${nd===1?'día':'días'} FollowUp)</span>`;
-  if(cy<=100) h+=`<div class="sc-row"><span class="sc-k">${etq}</span><span class="sc-v" title="LY ${ly===null?'—':ly.toFixed(1).replace('.',',')+' %'}">${cy.toFixed(1).replace('.',',')} %${ly===null?'':_scVar(cy-ly,true)}</span></div>`;
+  if(cy<=100) h+=`<div class="sc-row"><span class="sc-k">${etq}</span><span class="sc-v" title="LY ${ly===null?'—':ly.toFixed(1).replace('.',',')+' %'}">${cy.toFixed(1).replace('.',',')} %</span>${_scVar(ly===null?null:cy-ly,true)}</div>`;
  }
  return h;
 }
@@ -21941,7 +21945,7 @@ function omLineaTienda(id,d){
  const pct=Number(o.valor_objetivo)?Number(d.sales)/Number(o.valor_objetivo)*100:null;
  const mes=_omMesActual(), hasta=_mmvVentaHasta(id,mes)||latestHistoryDate;
  const texto=_proyTexto(Number(d.sales),Number(o.valor_objetivo),_proyTienda(d,o),omNecesidad(id,mes,Math.max(0,Number(o.valor_objetivo)-Number(d.sales)),hasta),_proyDiasConVenta(mes,[id],hasta));
- return '<div class="sc-row"><span class="sc-k">Objetivo mes</span><span class="sc-v">'+_eur0(o.valor_objetivo)+'&nbsp;&nbsp;<b style="color:var(--'+(pct!==null&&pct>=100?'green':'ink-mid')+')">'+(pct===null?'—':String(Math.round(pct*10)/10).replace('.',',')+' %')+'</b></span></div>'
+ return '<div class="sc-row"><span class="sc-k">Objetivo mes</span><span class="sc-v">'+_eur0(o.valor_objetivo)+'</span><span class="sc-d" style="color:var(--'+(pct!==null&&pct>=100?'green':'ink-mid')+')">'+(pct===null?'—':String(Math.round(pct*10)/10).replace('.',',')+' %')+'</span></div>'
   +(texto?'<div style="font-size:12px;color:var(--ink-soft);font-style:italic;margin-top:2px">Previsión · '+texto+'</div>':'');
 }
 
@@ -22242,14 +22246,14 @@ function odLineaTienda(id,d){
  const hoy=odDelDia(id,latestHistoryDate), sig=odSiguiente(id,latestHistoryDate);
  let h='';
  if(hoy&&d&&_historyValid(d.sales)&&_odDudoso(hoy,d)){
-  h+='<div class="sc-row"><span class="sc-k">'+OM_TXT_OFICIAL+'</span><span class="sc-v">'+_eur0(hoy.valor_objetivo)+'&nbsp;&nbsp;<b style="color:var(--amber)">revisar</b></span></div>';
+  h+='<div class="sc-row"><span class="sc-k">'+OM_TXT_OFICIAL+'</span><span class="sc-v">'+_eur0(hoy.valor_objetivo)+'</span><span class="sc-d" style="color:var(--amber)">revisar</span></div>';
  }else if(hoy&&d&&_historyValid(d.sales)){
   const p=_odPct(d.sales,hoy.valor_objetivo);
-  h+='<div class="sc-row"><span class="sc-k">'+(_odEsVieSab(latestHistoryDate)?'Objetivo oficial vie+sáb':OM_TXT_OFICIAL)+'</span><span class="sc-v">'+_eur0(hoy.valor_objetivo)+'&nbsp;&nbsp;<b style="color:var(--'+(p!==null&&p>=100?'green':'red')+')">'+_odPctTxt(p)+'</b></span></div>';
+  h+='<div class="sc-row"><span class="sc-k">'+(_odEsVieSab(latestHistoryDate)?'Objetivo oficial vie+sáb':OM_TXT_OFICIAL)+'</span><span class="sc-v">'+_eur0(hoy.valor_objetivo)+'</span><span class="sc-d" style="color:var(--'+(p!==null&&p>=100?'green':'red')+')">'+_odPctTxt(p)+'</span></div>';
  }
  const sm=odSaldoMes([id],latestHistoryDate);
  if(sm.dias){
-  h+='<div class="sc-row"><span class="sc-k">Mes vs obj. día</span><span class="sc-v">'+_odSaldoTxt(sm.saldo)+'</span></div>'
+  h+='<div class="sc-row"><span class="sc-k">Mes vs obj. día</span><span class="sc-v">'+_odSaldoTxt(sm.saldo)+'</span><span class="sc-d"></span></div>'
    +'<div style="font-size:12px;color:var(--ink-soft);margin-top:2px">'+sm.dias+' día'+(sm.dias>1?'s':'')+' con objetivo · '+_eur0(sm.real)+' de '+_eur0(sm.meta)+'</div>';
  }
  if(sm.dudosos.length) h+='<div style="font-size:12px;color:var(--amber);margin-top:2px">'+_odDudosoTxt(sm.dudosos)+'</div>';
@@ -22261,7 +22265,7 @@ function odLineaTienda(id,d){
  const mesN=fechaSig?fechaSig.slice(0,7):mesHoy, necD=omNecesidadDe(id,mesN);
  if(fechaSig){
   const cmp=omDiaComparado(sig?Number(sig.valor_objetivo):null,necD,fechaSig,_odEsVieSab(fechaSig));
-  const fila=(k,v,t)=>'<div class="sc-row"'+(t?' title="'+psEsc(t)+'"':'')+'><span class="sc-k">'+k+'</span><span class="sc-v">'+v+'</span></div>';
+  const fila=(k,v,t)=>'<div class="sc-row"'+(t?' title="'+psEsc(t)+'"':'')+'><span class="sc-k">'+k+'</span><span class="sc-v">'+v+'</span><span class="sc-d"></span></div>';
   h+=fila(OM_TXT_OFICIAL+' · '+_odEtiqueta(fechaSig),cmp.oficial===null?'<span style="color:var(--ink-faint)">no disponible</span>':'<b>'+_eur0(cmp.oficial)+'</b>','Lo fija la central. FARO no lo cambia.')
    +fila(OM_TXT_FARO,cmp.conseguido?'<span style="color:var(--green)">objetivo del mes conseguido</span>':(cmp.faro===null?'<span style="color:var(--ink-faint)">'+(omFaltasMes(mesN).has(id)?'sin reparto por días':'sin objetivo mensual')+'</span>':_eur0(cmp.faro)),OM_TXT_EXPLICA)
    +(cmp.esfuerzo!==null?fila(_omDifEtiqueta(cmp.esfuerzo),_omDifImporte(cmp.esfuerzo),OM_TXT_EXPLICA):'');
@@ -22417,8 +22421,10 @@ function mmvLineaTienda(id,d){
  const mes=_omMesActual();
  const t=mmvTramoDe(d,mes,{ventaHasta:_mmvVentaHasta(id,mes)});
  if(!t) return '';
- return '<div class="sc-row"><span class="sc-k">Tramo MMV</span><span class="sc-v"><b>'+_mmvPct(t.total)+'</b>'+_mmvExtrasTxt(t)+'</span></div>'
-  +'<div style="font-size:12px;color:var(--ink-soft);margin-top:2px">'+_eur0(t.cy)+' de '+_eur0(t.obj)+' del año pasado ('+String(Math.round(t.ratio*1000)/10).replace('.',',')+' %)'
+ // 11/12/2026: el tramo solo en la casilla; los extras (+0,5) pasan a la nota de debajo.
+ const extras=_mmvExtrasTxt(t).replace(/^ \(|\)$/g,'');
+ return '<div class="sc-row"><span class="sc-k">Tramo MMV</span><span class="sc-v"><b>'+_mmvPct(t.total)+'</b></span><span class="sc-d"></span></div>'
+  +'<div style="font-size:12px;color:var(--ink-soft);margin-top:2px">'+(extras?'Incluye '+extras+' · ':'')+_eur0(t.cy)+' de '+_eur0(t.obj)+' del año pasado ('+String(Math.round(t.ratio*1000)/10).replace('.',',')+' %)'
   +(t.siguiente?' · para el '+_mmvPct(t.siguiente.pct)+' faltan '+_eur0(Math.ceil(t.siguiente.falta)):' · tramo máximo')
   +(t.fecha?' · Marcas Verdes al '+t.fecha.slice(8,10)+'/'+t.fecha.slice(5,7):'')+' · '+_mmvEstadoTxt(t)+'</div>';
 }
