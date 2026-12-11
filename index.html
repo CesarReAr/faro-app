@@ -30329,6 +30329,9 @@ function comDuplicado(filas,sha){
 // Novedades: documentos que otros han subido desde la última vez que abriste Comunicaciones
 // (se recuerda en este navegador). Acuerdos: lo que apuntas de una reunión, con responsable y
 // fecha; solo los ves tú (tabla acuerdos_faro) y los pendientes salen en Mi Área.
+// 11/12/2026: los acuerdos de reunión viven en NEXO. FARO no los muestra ni los pide (sin botón
+// «+ Acuerdo», sin caja en Comunicaciones ni pendientes en Mi Área). La tabla y sus datos se conservan.
+const acuEnFaro=false;
 let acuerdos=[], acuDisponible=null, acuForm=null, comNuevosIds=new Set();
 const COM_NOVEDADES_DIAS=14;
 function _comClaveVisto(){
@@ -30385,6 +30388,7 @@ async function comAbrirPestana(){
  if(comNuevosIds.size){ const l=document.getElementById('comLista'); if(l) l.innerHTML=comListaHtml(comRolActual()); }
 }
 async function acuCargar(){
+ if(!acuEnFaro){ acuerdos=[]; acuDisponible=false; return acuerdos; }
  if(typeof sb==='undefined'||!sb||!currentUserId) return acuerdos;
  try{
   const r=await sb.from('acuerdos_faro').select('*').order('creado_en',{ascending:false});
