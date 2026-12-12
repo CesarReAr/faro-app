@@ -45,6 +45,8 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .logo i{font-style:normal;font-size:12px;color:#A1A1AA;padding-left:12px;border-left:1px solid var(--grafito-3);white-space:nowrap}
 @media (max-width:700px){.logo i{display:none}}
 .topright{display:flex;align-items:center;gap:12px;font-size:12px;color:#A1A1AA}
+.btn-manual{background:none;border:1px solid #334155;border-radius:20px;padding:4px 12px;font:inherit;font-size:11px;color:#CBD5E1;cursor:pointer;transition:color .15s,border-color .15s}
+.btn-manual:hover{color:#fff;border-color:#94a3b8}
 .avatar{width:30px;height:30px;background:var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff}
 /* Menú en la misma banda grafito, agrupado por uso (día a día · análisis · equipo y documentos), con el
    filo azul y el haz rosa debajo. */
@@ -925,6 +927,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
   <div class="logo" aria-label="FARO · De los datos a las decisiones"><svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(11 0) skewX(-12)"><path d="M10 8 H54 V20 H23 V56 H10 Z" fill="#FFFFFF"/></g><path d="M30.5 29.5 L61 22.5 V45.5 L30.5 39.5 Z" fill="#D84B86"/></svg><b>FARO</b><i>De los datos a las decisiones</i></div>
   <div class="topright">
    <span id="userName" style="font-size:12px;color:#94a3b8;margin-right:8px"></span>
+   <button id="btnManual" class="btn-manual" onclick="comManualAbrir()" style="display:none" title="Abrir el manual de FARO (PDF)">Manual</button>
    <button onclick="doLogout()" style="background:none;border:1px solid #334155;border-radius:20px;padding:4px 12px;font-size:11px;color:#94a3b8;cursor:pointer;transition:all .15s" onmouseover="this.style.color='#f87171';this.style.borderColor='#f87171'" onmouseout="this.style.color='#94a3b8';this.style.borderColor='#334155'">Salir</button>
   </div>
  </div>
@@ -30696,7 +30699,8 @@ async function showApp(){
  // ACUERDOS Y NOVEDADES DE COMUNICACIONES (10/12/2026): sin bloquear la entrada.
  acuCargar().then(acuPintaArea);
  comNovedadesContar();
- if(!window._comNovIntervalo) window._comNovIntervalo=setInterval(comNovedadesContar,15*60*1000);
+ comManualBusca();
+ if(!window._comNovIntervalo) window._comNovIntervalo=setInterval(()=>{ comNovedadesContar(); comManualBusca(); },15*60*1000);
 }
 
 async function doLogin(){
@@ -30728,6 +30732,7 @@ async function doLogin(){
 async function doLogout(){
  try{ await sb.auth.signOut(); } catch(e){ console.warn('logout:', e.message); }
  currentUserId=null; currentUser='';
+ comManualBusca();
  faroPermisos={email:null,rol:null,todas:false,tiendas:[],motivo:'sin_sesion'};
  aplicarTiendasVisibles([]);
  document.getElementById('APP').style.display='none';
@@ -31023,6 +31028,44 @@ async function comNovedadesContar(){
   comBadgePinta(n);
   return n;
  }catch(e){ _faroLog('info','comNovedadesContar',e); return 0; }
+}
+// ─── MANUAL DE FARO (12/12/2026): botón de la cabecera
+// Abre la última versión del documento «Manual de FARO» de Comunicaciones. Solo vale el dirigido a toda la
+// empresa (lo suben la central o gerencia). Si no está subido, o Comunicaciones no responde, no hay botón.
+const COM_MANUAL_TITULO='manual de faro';
+let comManual=null;
+// Pura: la fila vigente del manual entre los documentos que ve el usuario, o null.
+function comManualDe(filas){
+ const c=comVigentes((filas||[]).filter(f=>f&&f.ambito==='empresa'&&f.storage_path),false).filter(d=>comNorm(d.titulo).trim().startsWith(COM_MANUAL_TITULO));
+ return c.sort((a,b)=>String(b.subido_en||'').localeCompare(String(a.subido_en||'')))[0]||null;
+}
+async function comManualBusca(){
+ let m=null;
+ if(typeof sb!=='undefined'&&sb&&currentUserId&&comRolActual()){
+  try{
+   const r=await sb.from('documentos_faro').select('id,documento_id,version,titulo,ambito,storage_path,subido_en,retirado_en').eq('ambito','empresa').is('retirado_en',null);
+   if(r.error) throw r.error;
+   m=comManualDe(r.data);
+  }catch(e){ _faroLog('info','comManualBusca',e); m=comManual; }
+ }
+ comManual=m;
+ const b=document.getElementById('btnManual'); if(b) b.style.display=m?'':'none';
+ return m;
+}
+async function comManualAbrir(){
+ // La ventana se abre con el propio clic: en la tableta, abrirla después de esperar a Supabase la bloquea.
+ const w=window.open('','_blank');
+ let url=null;
+ const m=await comManualBusca();
+ if(m){
+  const r=await sb.storage.from(COM_BUCKET).createSignedUrl(m.storage_path,120);
+  if(!r.error&&r.data) url=r.data.signedUrl; else _faroLog('warn','comManualAbrir',r.error);
+ }
+ if(url){ if(w){ try{ w.opener=null; }catch(e){} w.location.href=url; } else window.open(url,'_blank','noopener'); return true; }
+ if(w) w.close();
+ const t=[...document.querySelectorAll('.nb')].find(x=>/showTab\('comunicaciones'/.test(x.getAttribute('onclick')||'')); if(t) t.click();
+ comAviso('err','No se ha podido abrir el manual. Puede que se haya retirado o que no haya conexión.');
+ return false;
 }
 // Al abrir la pestaña: marca «Nuevo» lo que no habías visto y apaga el aviso del menú.
 async function comAbrirPestana(){
