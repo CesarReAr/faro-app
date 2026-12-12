@@ -839,6 +839,15 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 #tab-evolucion #mvLyStatus{margin:0 0 12px!important}
 /* ─── FICHA DE TIENDA (09/12/2026, identidad corporativa): misma lectura que Mi Área ─── */
 #OV.open{align-items:center;padding:16px}
+/* Histórico de objetivos en el móvil: cada objetivo, una ficha con su resultado a la vista. */
+@media(max-width:620px){
+ .f5t table,.f5t tbody{display:block;width:100%;min-width:0}
+ .f5t thead{display:none}
+ .f5t tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:2px 10px;padding:8px 10px;border-bottom:1px solid var(--rule)}
+ .f5t tbody td{display:block;padding:2px 0!important;border:0!important;white-space:normal;text-align:left}
+ .f5t tbody td[data-c]::before{content:attr(data-c);display:block;font-size:11px;color:var(--ink-soft)}
+ .f5t tbody tr.f5Det{display:block}
+}
 .modal.fi{max-width:1120px;max-height:calc(100vh - 32px);background:var(--bg);border-radius:14px}
 .fi .mh{background:var(--bg-card);padding:16px 22px 4px}
 .fi .mh-left{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
@@ -1088,6 +1097,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
     </select>
     <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink-faint)">· pulsa una tienda para ver su ficha</span></div>
    <div class="dtable"><table><thead><tr><th>#</th><th>Tienda</th><th>Enseña</th><th>Coordinador</th><th>Ventas</th><th>vs LY</th><th>Dif. €</th><th>Tickets</th><th>vs LY</th><th>Ticket medio</th><th>UPT</th><th>Conversión</th></tr></thead><tbody id="dirRanking"></tbody></table></div>
+   <div id="dirHistorico" style="margin-top:12px"></div>
   </div>
 
   <!-- FOCO -->
@@ -1766,7 +1776,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 
    <div class="st">Archivos disponibles</div>
    <div style="font-size:10px;color:var(--ink-faint);margin:-4px 0 8px">
-    «Quitar solo archivo» retira el registro del archivo y no toca el histórico. «Quitar carga y datos» borra solo las filas de esa carga (ese archivo, esa fecha y esa fuente) y pide doble confirmación escrita. No existe borrado masivo de datos.
+    «Quitar solo archivo» retira el registro del archivo y no toca el histórico. «Quitar carga y datos» borra solo las filas de esa carga (ese archivo, esa fecha y esa fuente): pide doble confirmación escrita y descarga antes una copia en Excel. Si ese día hay otra carga tuya del mismo tipo, no borra: vuelve a subir el fichero bueno. No existe borrado masivo de datos.
    </div>
    <div style="font-size:11px;color:var(--ink-soft);margin:0 0 10px">Aquí se importan los ficheros. Los objetivos del mes se revisan y editan en <a href="#" onclick="omIrAObjetivos();return false">Objetivos del mes</a>.</div>
    <div id="anPanel"></div>
@@ -2098,6 +2108,18 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
  <div class="modal" style="max-width:620px;padding:18px 20px;overflow:auto">
   <button class="mclose" onclick="incCerrar()">×</button>
   <div id="incCaja"></div>
+ </div>
+</div>
+<!-- 12/12/2026 · A18 F5: histórico de objetivos y motivo de un cambio ya comunicado -->
+<div class="overlay" id="F5HOV" style="z-index:210" onclick="if(event.target===this)f5Cerrar()" onkeydown="if(event.key==='Escape')f5Cerrar()">
+ <div class="modal" role="dialog" aria-modal="true" aria-labelledby="f5Tit" style="position:relative;max-width:960px;padding:18px 20px;overflow:auto">
+  <button class="mclose" aria-label="Cerrar" style="position:absolute;top:14px;right:16px" onclick="f5Cerrar()">×</button>
+  <div id="f5Caja"></div>
+ </div>
+</div>
+<div class="overlay" id="F5MOV" style="z-index:220" onkeydown="if(event.key==='Escape')f5MotivoCancela()">
+ <div class="modal" role="dialog" aria-modal="true" aria-labelledby="f5MotivoTit" style="max-width:560px;padding:18px 20px;overflow:auto">
+  <div id="f5MotivoCaja"></div>
  </div>
 </div>
 <!-- 09/12/2026 · identidad corporativa: la ficha con la misma lectura que Mi Área (cabecera, bloques
@@ -6033,10 +6055,11 @@ function a18F2Borrable(fila,bloqueo){
  return {ok:true,motivo:null};
 }
 // Pura. Nota que queda en el propio objetivo cuando se cambia después de comunicarlo.
-function a18F2Traza(f,existente,hoyTxt){
+function a18F2Traza(f,existente,hoyTxt,motivo){
  const antes=existente?a18F2Texto(a18F2Modo(existente),a18F2Valor(existente),psClaseValorObjetivo(existente)):null;
  const nota=existente?'Cambiado el '+hoyTxt+' después de comunicarlo (antes: '+antes+').':'Añadido el '+hoyTxt+' después de comunicar el plan.';
- return {...f,observaciones:[existente&&existente.observaciones,nota].filter(Boolean).join(' · ')};
+ const conMotivo=motivo?nota+' Motivo: '+String(motivo).replace(/[.\s]+$/,'')+'.':nota;
+ return {...f,...(motivo?{_motivo:motivo}:{}),observaciones:[existente&&existente.observaciones,conMotivo].filter(Boolean).join(' · ')};
 }
 // Pura. Plantilla Excel de los indicadores elegidos: una fila por tienda e indicador. La lee el
 // importador de siempre («+ Añadir archivos de objetivos»), con la columna Modo.
@@ -6077,7 +6100,9 @@ function a18F2Tocados(filas,existentes,comunicados){
  for(const f of filas||[]){
   const est=comunicados&&comunicados[f.semana_inicio+'|'+f.tienda];
   const e=idx.get(psClave(f));
-  if(f._a18Confirmado||!(est==='ENVIADO'||est==='CERRADO')||(e&&a18F2Mismo(e,f))) libres.push(f);
+  const n=v=>v===null||v===undefined||v===''?null:Number(v);
+  const uds=!!e&&f.unidad!=='UDS'&&n(f.unidades_objetivo)!==null&&n(f.unidades_objetivo)!==n(e.unidades_objetivo);
+  if(f._a18Confirmado||!(est==='ENVIADO'||est==='CERRADO')||(e&&a18F2Mismo(e,f)&&!uds)) libres.push(f);
   else tocados.push({fila:f,existente:e||null,estado:est});
  }
  return {tocados,libres};
@@ -6096,7 +6121,7 @@ async function a18F2CargaComunicados(semanas){
  return out;
 }
 // Guardia de psGuardaFilas (todas las vías: importación, manual, venta, Selectivo, A17 y A18).
-// Un objetivo ya comunicado no cambia sin avisar: se pregunta, y si se acepta queda la nota en el objetivo.
+// Un objetivo ya comunicado no cambia sin motivo (F5): se pide y queda en el histórico y en el objetivo.
 async function a18F2Guardia(filas){
  const semanas=[...new Set((filas||[]).map(f=>f.semana_inicio).filter(Boolean))];
  let com={};
@@ -6105,11 +6130,11 @@ async function a18F2Guardia(filas){
  const existentes=await psCargaObjetivos(semanas);
  const t=a18F2Tocados(filas,existentes,com);
  if(!t.tocados.length) return {filas,excluidas:[]};
- const lista=t.tocados.slice(0,12).map(x=>'· '+x.fila.tienda+' · '+psEtiquetaObjetivo(x.fila)+': '
-  +(x.existente?psValorTexto(x.existente)+' → ':'nuevo: ')+psValorTexto(x.fila)).join('\n')+(t.tocados.length>12?'\n· y '+(t.tocados.length-12)+' más':'');
- const ok=typeof confirm==='function'&&confirm('Estos objetivos ya se comunicaron a la tienda:\n\n'+lista
-  +'\n\nSi los cambias, la tienda tiene otra cifra. Quedará anotado en cada objetivo y tendrás que volver a avisar a la tienda.\n\n¿Cambiarlos igualmente?');
- if(ok) return {filas:[...t.libres,...t.tocados.map(x=>a18F2Traza(x.fila,x.existente,_a18HoyTxt()))],excluidas:[]};
+ await f5Comprueba();
+ const ficheros=[...new Set(t.tocados.map(x=>x.fila.archivo_origen).filter(Boolean))];
+ const motivo=await f5PideMotivo(t.tocados.map(x=>({tienda:x.fila.tienda,etiqueta:psEtiquetaObjetivo(x.fila),antes:x.existente?psValorTexto(x.existente):null,ahora:psValorTexto(x.fila)})),
+  ficheros.length?'Importado de '+ficheros.join(', '):'');
+ if(motivo) return {filas:[...t.libres,...t.tocados.map(x=>a18F2Traza(x.fila,x.existente,_a18HoyTxt(),motivo))],excluidas:[]};
  if(typeof _persistNota==='function') _persistNota('Objetivos ya comunicados',{ok:false,tabla:'objetivos_semanales_faro',
   mensaje:'No se cambian '+t.tocados.length+' objetivo(s) ya comunicado(s): '+t.tocados.slice(0,6).map(x=>x.fila.tienda+' '+psEtiquetaObjetivo(x.fila)).join(', ')});
  return {filas:t.libres,excluidas:t.tocados};
@@ -6133,11 +6158,11 @@ function a18F2Html(m,ed,opc){
   +'<div style="font-size:11px;color:var(--ink-soft)">Venta oficial, aparte: '+m.venta.con.length+'/'+m.tiendas.length+' tiendas'+(m.venta.faltan.length?' (falta '+E(m.venta.faltan.join(', '))+')':'')+'</div></div>';
  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--ink-soft);margin-bottom:8px">'
   +_a18Chip({clase:'auto',texto:'Se calcula solo'})+_a18Chip({clase:'datos',texto:'Necesita datos'})+_a18Chip({clase:'manual',texto:'Lo evalúas tú'})
-  +'<span>Ninguno es obligatorio: elige los que trabajas.</span></div>';
+  +'<span>Ninguno es obligatorio: elige los que trabajas.</span>'+(o.historico?boton('Histórico de objetivos','f5Abrir(\''+m.semana+'\',\'\')'):'')+'</div>';
  if(typeof a18F4ConfigHtml==='function') h+=a18F4ConfigHtml(m,puede);
  if(!puede) h+='<div style="font-size:11px;color:var(--ink-soft);margin-bottom:8px">'+E(o.motivo||'Solo lectura.')+'</div>';
  if(m.comunicadas.length) h+='<div style="font-size:11px;padding:8px 10px;background:var(--amber-bg);border-left:3px solid var(--amber);border-radius:0 8px 8px 0;color:#92400e;margin-bottom:8px">'
-  +'Ya comunicado a '+E(m.comunicadas.join(', '))+'. Sus objetivos no se quitan, y cambiarlos pide confirmación y queda anotado (el histórico completo llega con F5).</div>';
+  +'Ya comunicado a '+E(m.comunicadas.join(', '))+'. Sus objetivos no se quitan, y para cambiarlos hay que escribir el motivo.</div>';
  if(o.mensaje) h+='<div style="font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:8px;background:'+(o.mensaje.tipo==='error'?'#fdecec':o.mensaje.tipo==='aviso'?'var(--amber-bg)':'#eaf6ee')
   +';color:'+(o.mensaje.tipo==='error'?'var(--red)':o.mensaje.tipo==='aviso'?'#92400e':'var(--green)')+'">'+E(o.mensaje.texto)+'</div>';
  if(puede){
@@ -6229,13 +6254,14 @@ function a18F2Render(){
  const box=document.getElementById('a18Panel');
  if(!box) return;
  if(!planSemanaInicio){ box.innerHTML=''; return; }
+ if(typeof f5Comprueba==='function'&&f5Disponible===null) f5Comprueba().then(si=>{ if(si) a18F2Refresca(); });
  const m=a18F2ModeloActual();
  const rol=_faroRol(faroPermisos&&faroPermisos.rol), puede=a18F2PuedeEditar();
  const ant=_planRestaDias(planSemanaInicio,7), planesAnt={};
  for(const t of m.tiendas){ const p=planCache.get('__anterior__'+t); if(p) planesAnt[t]=p; }
  const manuales=a18F2ManualPendientes(psObjetivosCache||[],psResultadosSemCache||[],ant,m.tiendas,planesAnt);
  box.innerHTML=a18F2Html(m,a18F2Edicion,{puede,motivo:rol==='visor_global'?'Gerencia: solo lectura.':(planTablasDisponibles!==true?'No se puede guardar: las tablas del plan no están disponibles.':null),
-  mensaje:a18F2Mensaje,manuales,semanaManual:ant,copia:a18F2Copia&&a18F2Copia.semana===m.semana?a18F2Copia:null});
+  historico:typeof f5Disponible!=='undefined'&&f5Disponible===true,mensaje:a18F2Mensaje,manuales,semanaManual:ant,copia:a18F2Copia&&a18F2Copia.semana===m.semana?a18F2Copia:null});
 }
 // Lo escrito en el editor pasa al estado antes de volver a pintar.
 function a18F2LeeEditor(){
@@ -6424,6 +6450,257 @@ async function a18F2Evaluar(tienda,tipo,categoria,valor){
  a18F2Render();
 }
 
+// ─── A18 · F5 · HISTÓRICO DE OBJETIVOS (v1.1, 12/12/2026) ───
+// Lo escribe la base (triggers de sql F5_02) en objetivos_historial_faro; la app solo manda el
+// motivo (motivo_cambio) y lo lee. Sin esa tabla, f5Disponible es false: no se envía motivo_cambio ni
+// se enseña el histórico, y el motivo queda en las observaciones del objetivo.
+let f5Disponible=null;   // null = sin comprobar (o sin respuesta), true / false
+let f5Prueba=null;       // comprobación en curso
+let f5Vista=null;        // {semana, tienda, filas, error, cargando, abiertas:Set}
+let f5Resolver=null;     // respuesta pendiente del cuadro del motivo
+const F5_MOTIVO_MAX=500;
+async function f5Comprueba(){
+ if(f5Disponible!==null) return f5Disponible;
+ if(typeof sb==='undefined'||!sb) return null;
+ if(!f5Prueba) f5Prueba=(async()=>{
+  try{
+   const r=await sb.from('objetivos_historial_faro').select('id').limit(1);
+   if(!r.error) f5Disponible=true;
+   else if(['42P01','PGRST205','42501'].includes(r.error.code)) f5Disponible=false;
+  }catch(e){ /* sin respuesta: se vuelve a comprobar en la siguiente */ }
+  f5Prueba=null;
+  return f5Disponible;
+ })();
+ return f5Prueba;
+}
+// Filas del histórico. null = no se ha podido leer.
+async function f5Lee(op){
+ if(await f5Comprueba()!==true) return f5Disponible===false?[]:null;
+ const r=await _faroLeerTodasLasFilas(()=>{
+  let q=sb.from('objetivos_historial_faro').select('*');
+  if(op.semana) q=q.eq('semana_inicio',op.semana);
+  if(op.tiendas) q=q.in('tienda',op.tiendas);
+  return q.order('cuando',{ascending:true}).order('id',{ascending:true});
+ });
+ return r.error?null:(r.data||[]);
+}
+// Pura. Los objetivos del mes y del año también se anotan, pero no se comunican por semana.
+function f5EsSemanal(h){
+ return !['MES','MES_COORD','DIA'].includes(String(h.categoria||'').toUpperCase())&&!['ACUM_ANUAL','CRECIMIENTO_ANUAL'].includes(String(h.tipo_objetivo||'').toUpperCase());
+}
+// Pura. La foto guardada en el histórico, como objetivo.
+function f5Objetivo(h,foto){
+ const f=foto||{}, n=v=>v===null||v===undefined||v===''?null:Number(v);
+ return {tipo_objetivo:h.tipo_objetivo,categoria:h.categoria,familia:h.familia||null,descripcion:f.descripcion||null,
+  valor_objetivo:n(f.valor_objetivo)!==null?n(f.valor_objetivo):n(f.euros_objetivo),unidad:f.unidad||null,unidades_objetivo:n(f.unidades_objetivo),pct_aplicado:n(f.pct_aplicado)};
+}
+function f5Cifra(h,foto){ return psValorTexto(f5Objetivo(h,foto)); }
+// Pura. Una entrada por objetivo (autor, tienda, semana y tipo), con su historia en orden.
+function f5Agrupa(filas){
+ const m=new Map();
+ for(const h of (filas||[]).filter(f5EsSemanal)){
+  const k=[h.user_id,h.tienda,String(h.semana_inicio).slice(0,10),h.tipo_objetivo,h.categoria].join('|');
+  if(!m.has(k)) m.set(k,[]);
+  m.get(k).push(h);
+ }
+ return [...m.entries()].map(([clave,hs])=>{
+  hs.sort((a,b)=>String(a.cuando).localeCompare(String(b.cuando))||Number(a.id)-Number(b.id));
+  const p=hs[0], fotos=hs.filter(h=>h.despues&&h.que!=='cierre'&&h.que!=='baja');
+  const iAnadido=hs.findIndex(h=>h.que==='alta'&&h.comunicado);
+  let iCom=hs.findIndex(h=>h.que==='comunicado'||h.que==='inicial'), orig=iCom>=0?{h:hs[iCom],foto:hs[iCom].despues}:null;
+  // Añadido con el plan ya enviado: la tienda no lo recibió, así que no hay original comunicado.
+  if(iAnadido>=0&&(iCom<0||iAnadido<iCom)){ iCom=iAnadido; orig=null; }
+  // Cambio sobre algo comunicado sin su foto: el original es lo que había antes.
+  const iCam=hs.findIndex(h=>h.que==='cambio'&&h.comunicado);
+  if(iCam>=0&&(iCom<0||iCam<iCom)){ iCom=iCam-1; orig={h:hs[iCam],foto:hs[iCam].antes}; }
+  const cambios=(orig||iAnadido>=0)?hs.filter((h,i)=>h.que==='cambio'&&i>iCom):[];
+  const vig=fotos.length?fotos[fotos.length-1]:null, cierres=hs.filter(h=>h.que==='cierre'), ultimo=hs[hs.length-1];
+  const original=orig?f5Cifra(orig.h,orig.foto):null, vigente=vig?f5Cifra(vig,vig.despues):null;
+  const base=vig||p, ci=cierres.length?cierres[cierres.length-1]:null;
+  return {clave,user_id:p.user_id,tienda:p.tienda,semana:String(p.semana_inicio).slice(0,10),tipo_objetivo:p.tipo_objetivo,categoria:p.categoria,familia:base.familia||null,
+   etiqueta:(ci&&ci.despues&&ci.despues.etiqueta)||psEtiquetaObjetivo(f5Objetivo(base,base.despues||base.antes)),
+   original,vigente,cambios,cambiado:!!orig&&cambios.length>0&&original!==vigente,anadido:iAnadido>=0&&!orig?hs[iAnadido]:null,
+   quitado:ultimo.que==='baja',cierre:ci,eventos:hs};
+ });
+}
+function f5Fecha(iso,conHora){
+ const d=new Date(iso); if(isNaN(d)) return '';
+ const p=n=>String(n).padStart(2,'0');
+ return p(d.getDate())+'/'+p(d.getMonth()+1)+(conHora?'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes()):'');
+}
+// Pura. Lo que acompaña a un objetivo en el rapport y en el cierre si cambió después de comunicarlo.
+function f5Historia(g){
+ if(!g) return null;
+ const motivo=h=>h&&h.motivo?String(h.motivo).trim().replace(/[.\s]+$/,''):null;
+ if(g.cambiado){ const u=g.cambios[g.cambios.length-1]; return {comunicado:g.original,fecha:f5Fecha(u.cuando),motivo:motivo(u)}; }
+ if(g.anadido) return {comunicado:null,fecha:f5Fecha(g.anadido.cuando),motivo:motivo(g.anadido)};
+ return null;
+}
+// Pura. Objetivos del cierre con su historia (copias: no toca los originales).
+function f5Anota(objetivos,filas,tienda,semana){
+ if(!(filas||[]).length) return objetivos;
+ const gs=f5Agrupa(filas).filter(g=>g.tienda===tienda&&g.semana===semana);
+ return (objetivos||[]).map(c=>{
+  if(!c||c.historia) return c;
+  const ig=(a,b)=>String(a||'').toUpperCase()===String(b||'').toUpperCase();
+  const suyos=gs.filter(g=>ig(g.tipo_objetivo,c.tipo_objetivo)&&ig(g.categoria,c.categoria));
+  const historia=f5Historia(suyos[suyos.length-1]);
+  return historia?{...c,historia}:c;
+ });
+}
+function f5Nota(c){
+ const h=c&&c.historia; if(!h) return '';
+ const m=h.motivo?': '+h.motivo:'';
+ return h.comunicado!==null&&h.comunicado!==undefined?'Se comunicó '+h.comunicado+' y se cambió el '+h.fecha+m+'.'
+  :'Se añadió el '+h.fecha+', después de comunicar el plan'+m+'.';
+}
+// Pura. Nota para las líneas del cierre que no pasan por a18F3Linea (esas ya la llevan).
+function f5NotaCierre(c){ const n=c&&!c.indicador?f5Nota(c):''; return n?' · '+n:''; }
+async function f5HistorialDe(tienda,semana){
+ try{ return (await f5Lee({semana,tiendas:[tienda]}))||[]; }catch(e){ return []; }
+}
+// Mensaje de la base cuando rechaza un cambio (modo exigir) o un borrado.
+function f5ErrorTexto(m){
+ const s=String(m||'');
+ if(/FARO_MOTIVO_LARGO/.test(s)) return 'El motivo es demasiado largo: como mucho, '+F5_MOTIVO_MAX+' caracteres. No se ha guardado.';
+ if(!/FARO_OBJETIVO_COMUNICADO/.test(s)) return null;
+ const t=(s.match(/FARO_OBJETIVO_COMUNICADO:\s*(\S+)/)||[])[1], de=t?' ('+t+')':'';
+ return /no se borra/.test(s)?'Ya se comunicó a la tienda'+de+': no se puede quitar. Cámbialo indicando el motivo. No se ha borrado.'
+  :'Ya se comunicó a la tienda'+de+': para cambiarlo hace falta un motivo. Recarga la página con Ctrl+F5 y vuelve a guardarlo. No se ha guardado.';
+}
+
+// ── Cuadro del motivo. Devuelve el motivo escrito, o null si se decide no cambiar.
+function f5PideMotivo(lista,propuesto){
+ const ov=document.getElementById('F5MOV'), caja=document.getElementById('f5MotivoCaja');
+ if(!ov||!caja) return Promise.resolve(null);
+ if(f5Resolver) f5Resolver(null);
+ const E=psEsc;
+ caja.innerHTML='<h3 id="f5MotivoTit" style="font-size:16px;margin:0 28px 8px 0">Estos objetivos ya se comunicaron a la tienda</h3>'
+  +'<div style="font-size:13px;line-height:1.6;max-height:32vh;overflow:auto;border:1px solid var(--rule);border-radius:8px;padding:8px 10px;margin-bottom:10px">'
+  +lista.map(x=>'<div><b>'+E(x.tienda)+'</b> · '+E(x.etiqueta)+': '+(x.antes!==null?E(x.antes)+' → ':'nuevo, ')+'<b>'+E(x.ahora)+'</b></div>').join('')+'</div>'
+  +'<label for="f5Motivo" style="display:block;font-size:13px;font-weight:700;margin-bottom:4px">¿Por qué '+(lista.length===1?'cambia':'cambian')+'?</label>'
+  +'<textarea id="f5Motivo" maxlength="'+F5_MOTIVO_MAX+'" rows="3" placeholder="Obra en la calle desde el martes" style="width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;color:var(--ink)">'+E(propuesto||'')+'</textarea>'
+  +'<div id="f5MotivoAviso" role="alert" style="font-size:12px;color:var(--red);min-height:18px"></div>'
+  +'<div style="font-size:12px;color:var(--ink-soft);margin-bottom:12px">'+(f5Disponible===true
+   ?'El motivo queda en el histórico y sale en el cierre y en el rapport de la tienda.':'El motivo queda anotado en el objetivo.')+' Acuérdate de avisar a la tienda: ella tiene la cifra anterior.</div>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" style="font-size:13px;padding:9px 14px;min-height:38px" onclick="f5MotivoAcepta()">Cambiar y guardar</button>'
+  +'<button class="btn btn-g" style="font-size:13px;padding:9px 14px;min-height:38px" onclick="f5MotivoCancela()">No cambiarlos</button></div>';
+ ov.classList.add('open');
+ const el=document.getElementById('f5Motivo'); if(el) el.focus();
+ return new Promise(r=>{ f5Resolver=r; });
+}
+function _f5MotivoCierra(v){
+ const r=f5Resolver; f5Resolver=null;
+ document.getElementById('F5MOV')?.classList.remove('open');
+ if(r) r(v);
+}
+function f5MotivoAcepta(){
+ const el=document.getElementById('f5Motivo'), v=el?el.value.trim():'';
+ if(!v){ const a=document.getElementById('f5MotivoAviso'); if(a) a.textContent='Escribe el motivo para poder guardar el cambio.'; if(el) el.focus(); return; }
+ _f5MotivoCierra(v.slice(0,F5_MOTIVO_MAX));
+}
+function f5MotivoCancela(){ _f5MotivoCierra(null); }
+
+// ── Pantalla del histórico (Plan Semanal y Dirección; solo lectura)
+async function f5Abrir(semana,tienda){
+ f5Vista={semana:semana||'',tienda:tienda||'',filas:null,error:null,cargando:true,abiertas:new Set()};
+ document.getElementById('F5HOV')?.classList.add('open');
+ await f5Carga();
+}
+function f5Cerrar(){ f5Vista=null; document.getElementById('F5HOV')?.classList.remove('open'); }
+async function f5Filtra(campo,valor){
+ if(!f5Vista) return;
+ f5Vista[campo]=valor;
+ // «Todas las semanas» solo con una tienda elegida: de toda la red serían miles de líneas.
+ if(!f5Vista.tienda&&!f5Vista.semana) f5Vista.semana=f5UltimaSemana();
+ f5Vista.abiertas=new Set();
+ await f5Carga();
+}
+function f5UltimaSemana(){ return _planRestaDias(getWeekBounds(_a18Hoy()).start,7); }
+async function f5Carga(){
+ const v=f5Vista; if(!v) return;
+ v.cargando=true; v.error=null; f5Pinta();
+ const pedido=v.pedido=(v.pedido||0)+1;
+ let filas=null;
+ try{ filas=await f5Lee({semana:v.semana||null,tiendas:v.tienda?[v.tienda]:null}); }catch(e){ filas=null; }
+ if(f5Vista!==v||v.pedido!==pedido) return;
+ v.cargando=false; v.filas=filas; if(filas===null) v.error='No se ha podido leer el histórico. Comprueba la conexión y vuelve a abrirlo.';
+ f5Pinta();
+}
+function f5Detalle(i){ const a=f5Vista&&f5Vista.abiertas; if(!a) return; if(a.has(i)) a.delete(i); else a.add(i); f5Pinta(); }
+function f5Pinta(){
+ const el=document.getElementById('f5Caja'); if(!el||!f5Vista) return;
+ const hoy=getWeekBounds(_a18Hoy()).start, semanas=[];
+ for(let i=-1;i<26;i++) semanas.push(_planRestaDias(hoy,7*i));
+ if(f5Vista.semana&&!semanas.includes(f5Vista.semana)) semanas.push(f5Vista.semana);
+ semanas.sort().reverse();
+ el.innerHTML=f5Html(f5Vista,semanas,stores.map(s=>({id:s.id,nombre:s.name||''})),typeof currentUserId!=='undefined'?currentUserId:null);
+}
+// Pura. Una línea de la historia.
+function f5Evento(h,uid){
+ const quien=h.quien&&h.quien===uid?'tú':(h.quien_email?String(h.quien_email).split('@')[0]:null);
+ const r=h.resultado||{}, d=h.despues||{};
+ const que={alta:()=>'Se fijó en '+f5Cifra(h,h.despues)+(h.comunicado?', con el plan ya comunicado':''),
+  cambio:()=>'Cambió de '+f5Cifra(h,h.antes)+' a '+f5Cifra(h,h.despues)+(h.comunicado?', después de comunicarlo':''),
+  baja:()=>'Se quitó ('+f5Cifra(h,h.antes)+')',
+  comunicado:()=>'Comunicado a la tienda: '+f5Cifra(h,h.despues),
+  inicial:()=>'Comunicado a la tienda: '+f5Cifra(h,h.despues)+' (la cifra que había al empezar este histórico)',
+  cierre:()=>'Cierre de la semana: '+(f5Resultado(h)==='sin dato'?'':f5Resultado(h)+' · ')+(A18_ESTADOS[r.estado]||'Sin resultado')+(r.cumplimiento_pct!==null&&r.cumplimiento_pct!==undefined?' ('+Number(r.cumplimiento_pct).toFixed(1).replace('.',',')+' % del objetivo)':'')}[h.que];
+ const motivo=h.que==='inicial'?null:h.motivo;
+ return {fecha:f5Fecha(h.cuando,true),quien:h.que==='inicial'?null:quien,texto:que?que():h.que,
+  motivo:motivo||(h.que==='cambio'&&h.comunicado?'sin anotar':null)};
+}
+function f5Resultado(h){
+ const r=h&&h.resultado||{}, d=h&&h.despues||{};
+ return r.real===null||r.real===undefined?'sin dato':psFormatoValorObjetivo(r.real,{tipo_objetivo:h.tipo_objetivo,categoria:h.categoria,unidad:d.unidad,etiqueta:d.etiqueta});
+}
+// Pura. Todo el cuadro.
+function f5Html(v,semanas,tiendas,uid){
+ const E=psEsc, est='background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:13px;min-height:38px;color:var(--ink);max-width:100%';
+ const et=s=>'S'+_isoWeek(s)+' · '+s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
+ let h='<h3 id="f5Tit" style="font-size:17px;margin:0 28px 4px 0">Histórico de objetivos</h3>'
+  +'<div style="font-size:12px;color:var(--ink-soft);margin-bottom:10px">Qué objetivo se comunicó a cada tienda, si cambió después y cómo acabó. Solo se consulta: nadie puede editarlo ni borrarlo.</div>'
+  +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">'
+  +'<label style="font-size:12px;color:var(--ink-soft)">Semana<br><select id="f5Semana" onchange="f5Filtra(\'semana\',this.value)" style="'+est+'">'
+  +(v.tienda?'<option value=""'+(v.semana?'':' selected')+'>Todas las semanas</option>':'')+semanas.map(s=>'<option value="'+s+'"'+(s===v.semana?' selected':'')+'>'+et(s)+'</option>').join('')+'</select></label>'
+  +'<label style="font-size:12px;color:var(--ink-soft)">Tienda<br><select id="f5Tienda" onchange="f5Filtra(\'tienda\',this.value)" style="'+est+'"><option value="">Todas las tiendas</option>'
+  +tiendas.map(t=>'<option value="'+E(t.id)+'"'+(t.id===v.tienda?' selected':'')+'>'+E(t.id+(t.nombre&&t.nombre!==t.id?' · '+t.nombre:''))+'</option>').join('')+'</select></label></div>';
+ if(v.cargando) return h+'<div style="font-size:13px;color:var(--ink-soft);padding:14px 0">Cargando…</div>';
+ if(v.error) return h+'<div role="alert" style="font-size:13px;color:var(--red);padding:14px 0">'+E(v.error)+'</div>';
+ const ord=g=>g.tipo_objetivo==='VENTA'?0:(g.tipo_objetivo==='SELECTIVO'?1:2);
+ const gs=f5Agrupa(v.filas).sort((a,b)=>b.semana.localeCompare(a.semana)||a.tienda.localeCompare(b.tienda,'es',{numeric:true})||ord(a)-ord(b)||String(a.categoria).localeCompare(String(b.categoria)));
+ if(!gs.length) return h+'<div style="font-size:13px;color:var(--ink-soft);padding:14px;border:1px dashed var(--rule);border-radius:8px">No hay objetivos anotados con este filtro. El histórico guarda los objetivos semanales desde que se activó.</div>';
+ const n=k=>gs.filter(g=>g.cierre&&g.cierre.resultado&&g.cierre.resultado.estado===k).length, cam=gs.filter(g=>g.cambiado||g.anadido).length;
+ const partes=[gs.length+(gs.length===1?' objetivo':' objetivos')];
+ if(gs.some(g=>g.cierre)) partes.push(n('CUMPLIDO')+' conseguidos',n('PARCIAL')+' casi',n('NO_CUMPLIDO')+' no conseguidos');
+ const sinRes=gs.filter(g=>g.cierre).length-n('CUMPLIDO')-n('PARCIAL')-n('NO_CUMPLIDO');
+ if(sinRes) partes.push(sinRes+(sinRes===1?' cerrado sin resultado':' cerrados sin resultado'));
+ if(gs.some(g=>!g.cierre)) partes.push(gs.filter(g=>!g.cierre).length+' sin cerrar');
+ partes.push(cam+(cam===1?' cambiado o añadido':' cambiados o añadidos')+' después de comunicar');
+ h+='<div id="f5Resumen" style="font-size:13px;margin-bottom:8px"><b>'+partes[0]+'</b> · '+partes.slice(1).join(' · ')+'</div>';
+ const conSem=!v.semana, cols=conSem?7:6;
+ h+='<div class="dtable f5t" style="overflow:auto"><table><thead><tr>'+(conSem?'<th>Semana</th>':'')+'<th>Tienda</th><th>Objetivo</th><th>Comunicado</th><th>Vigente</th><th>Resultado</th><th></th></tr></thead><tbody>';
+ gs.forEach((g,i)=>{
+  const r=g.cierre&&g.cierre.resultado||null, e=r&&r.estado;
+  const color=e==='CUMPLIDO'?'var(--green)':e==='NO_CUMPLIDO'?'var(--red)':e==='PARCIAL'?'#92400e':'var(--ink-soft)';
+  const abierta=v.abiertas&&v.abiertas.has(i);
+  h+='<tr>'+(conSem?'<td>S'+_isoWeek(g.semana)+' · '+g.semana.slice(8,10)+'/'+g.semana.slice(5,7)+'</td>':'')+'<td><b>'+E(g.tienda)+'</b></td><td>'+E(g.etiqueta)+'</td>'
+   +'<td data-c="Comunicado">'+(g.original!==null?E(g.original):(g.anadido?'Añadido después':'<span style="color:var(--ink-soft)">Sin comunicar</span>'))+'</td>'
+   +'<td data-c="Vigente">'+(g.quitado?'Quitado':((g.cambiado?'<b>':'')+E(g.vigente||'—')+(g.cambiado?'</b>':'')))+'</td>'
+   +'<td data-c="Resultado">'+(g.cierre?(f5Resultado(g.cierre)==='sin dato'?'':E(f5Resultado(g.cierre))+' · ')+'<b style="color:'+color+'">'+E(A18_ESTADOS[e]||'Sin resultado')+'</b>':'<span style="color:var(--ink-soft)">Sin cerrar</span>')+'</td>'
+   +'<td><button class="btn btn-g" style="font-size:12px;padding:6px 10px;min-height:34px;white-space:nowrap" aria-expanded="'+(abierta?'true':'false')+'" onclick="f5Detalle('+i+')">'+(abierta?'Ocultar':'Detalle')+'</button></td></tr>';
+  if(abierta) h+='<tr class="f5Det"><td colspan="'+cols+'" style="white-space:normal;text-align:left"><ol style="margin:4px 0;padding-left:18px;font-size:12px;line-height:1.7">'
+   +g.eventos.map(x=>{ const l=f5Evento(x,uid); return '<li><b>'+E(l.texto)+'</b>'+(l.motivo?'. Motivo: '+E(l.motivo):'')+' <span style="color:var(--ink-soft)">· '+E(l.fecha)+(l.quien?' · '+E(l.quien):'')+'</span></li>'; }).join('')+'</ol></td></tr>';
+ });
+ return h+'</tbody></table></div>';
+}
+// El botón de Dirección solo aparece si el histórico existe.
+async function f5BotonDireccion(){
+ const el=document.getElementById('dirHistorico'); if(!el) return;
+ const si=await f5Comprueba();
+ el.innerHTML=si===true?'<button class="btn btn-g" style="font-size:12px;padding:8px 12px;min-height:38px" onclick="f5Abrir(f5UltimaSemana(),dirFiltro.tienda)">Histórico de objetivos</button>':'';
+}
+
 // ─── A18 · F3 · INFORMES CON LOS OBJETIVOS ELEGIDOS (v1.1, 08/12/2026)
 // Los informes enseñan solo los objetivos comerciales que cada coordinador ha configurado:
 // mensaje del lunes, cierre, Rapport de tienda (pantalla, correo, WhatsApp y PDF), reunión de
@@ -6523,6 +6800,8 @@ function a18F3Linea(c,opc){
   }
   if(o.provisional&&k!=='manual'&&c.evaluacion!=='manual') post=post.replace(/\.$/,'')+' (provisional: la semana sigue abierta).';
  }
+ const nota=typeof f5Nota==='function'?f5Nota(c):'';
+ if(nota) post+=' '+nota;
  return {clave:k,etiqueta:et,pre,estado,post,color:E.color,fondo:E.fondo,texto:et+': '+pre+estado+post,
   cumplimiento:c&&v(c.cumplimiento_pct)?Number(c.cumplimiento_pct):null,tipo:c?c.tipo_objetivo:null,categoria:c?c.categoria:null,
   unidad:c?String(c.unidad||'').toUpperCase()||null:null,
@@ -6590,8 +6869,10 @@ async function a18F3DatosSemana(tienda,semana,d){
   try{ const r=await sb.from('plan_semanal_faro').select('tienda,semana_inicio,estado,cierre').eq('tienda',tienda).eq('semana_inicio',semana);
    const filas=(r&&r.data)||[]; plan=filas.find(p=>p&&p.cierre&&Array.isArray(p.cierre.objetivos))||filas[0]||null; }catch(e){ plan=null; }
  }
+ const historial=typeof f5HistorialDe==='function'?await f5HistorialDe(tienda,semana):[];
+ const anota=l=>typeof f5Anota==='function'?f5Anota(l,historial,tienda,semana):l;
  if(plan&&plan.cierre&&Array.isArray(plan.cierre.objetivos))
-  return {semana,objetivos:a18F3Comerciales(plan.cierre.objetivos),cerrada:plan.estado==='CERRADO',provisional:false,fuente:'cierre'};
+  return {semana,objetivos:anota(a18F3Comerciales(plan.cierre.objetivos)),cerrada:plan.estado==='CERRADO',provisional:false,fuente:'cierre'};
  // 2. En vivo, con lo que FARO ya tiene (o lee de esa semana).
  const enCache=c=>(c||[]).some(o=>o&&o.semana_inicio===semana);
  let objs=(typeof psObjetivosCache!=='undefined'&&enCache(psObjetivosCache))?psObjetivosCache:((typeof a18F4Lectura!=='undefined'&&a18F4Lectura&&enCache(a18F4Lectura.objs))?a18F4Lectura.objs:null);
@@ -6612,7 +6893,7 @@ async function a18F3DatosSemana(tienda,semana,d){
  }
  let fu=null;
  try{ fu=a18Fuentes(tienda,semana,{data:d||null}); fu.manual=(typeof a18F2ManualDe==='function')?a18F2ManualDe(res,tienda,semana):null; }catch(e){ fu=null; }
- const objetivos=a18F3Comerciales(psCierreObjetivos(tienda,semana,{data:d||null},realesFamilia,objs,fu||undefined));
+ const objetivos=anota(a18F3Comerciales(psCierreObjetivos(tienda,semana,{data:d||null},realesFamilia,objs,fu||undefined)));
  const sab=_dateISO(new Date(new Date(semana+'T12:00:00').getTime()+5*864e5));
  const terminada=!!(typeof latestHistoryDate!=='undefined'&&latestHistoryDate&&latestHistoryDate>=sab);
  return {semana,objetivos,cerrada:false,provisional:!terminada,fuente:'vivo'};
@@ -7252,6 +7533,42 @@ function psDatosMesCierre(tienda,semanaInicio){
   mmv:mvObj>0?(t?{obj:mvObj,cy:t.cy,fecha:t.fecha,ratio:t.ratio,siguiente:t.siguiente,mvPct:(d&&_historyValid(d.mv))?Number(d.mv):null,semana}:{obj:mvObj,cy:null}):null,
   fechaPalancas:(d&&d.weeklyKpiDate)?String(d.weeklyKpiDate).slice(0,10):null};
 }
+// ── El mes que acaba a mitad de la semana cerrada (12/12/2026) ───
+// El cierre de la S53 (28/12 al 02/01) solo enseñaba enero, con un día. Si el lunes y el
+// sábado son de meses distintos, se dice también cómo acabó el mes del lunes. La venta es la
+// misma del cierre de mes (_cierreMesDatos). null si la semana no cambia de mes.
+function psDatosMesAcabado(tienda,semanaInicio){
+ const sab=new Date(semanaInicio+'T12:00:00'); sab.setDate(sab.getDate()+5);
+ const mes=semanaInicio.slice(0,7);
+ if(_dateISO(sab).slice(0,7)===mes) return null;
+ const c=_cierreMesDatos(mes,[tienda],stores.map(s=>s.id))[0]||{}, d=c.d||null;
+ if(!d||!_historyValid(d.sales)) return null;
+ const o=omObjetivosDelMes(mes).get(tienda), hasta=_mmvVentaHasta(tienda,mes), ultimo=_mmvUltimoDiaAbierto(mes);
+ const mvObj=_mvRefFor(tienda,mes+'-01'), t=mvObj>0?mmvTramoDe({...d,mvLYTarget:mvObj},mes,{ventaHasta:hasta}):null;
+ return {mes,venta:Number(d.sales),ly:_historyValid(d.salesLY)?Number(d.salesLY):null,ventaObj:o?Number(o.valor_objetivo):null,
+  // Con el acumulado oficial del último día el mes está completo aunque falte un día suelto.
+  hasta:c.fuente!=='OFICIAL'&&hasta&&hasta<ultimo?hasta:null,
+  mmv:t?{obj:mvObj,cy:t.cy,fecha:t.fecha}:null};
+}
+// Pura. Si falta algún día por cargar, no se da por acabado: se dice hasta cuándo llega.
+function psLineasMesAcabado(x){
+ if(!x) return [];
+ const mesTxt=String(_omNombreMes(x.mes)).split(' de ')[0].toLowerCase();
+ const dd=f=>f.slice(8,10)+'/'+f.slice(5,7), out=[];
+ const al=x.hasta?', con datos hasta el '+dd(x.hasta):'';
+ if(x.ventaObj>0){
+  const falta=Math.round(x.ventaObj-x.venta), p=x.venta/x.ventaObj*100;
+  out.push('· Venta: '+_eur0(x.venta)+' de '+_eur0(x.ventaObj)+' ('+(falta>0?Math.floor(p):Math.round(p))+' %)'+al+'.'
+   +(falta>0?(x.hasta?'':' Nos hemos quedado a '+_eur0(falta)+' del objetivo.'):' Objetivo del mes conseguido.'));
+ }else{
+  const vs=x.ly>0&&!x.hasta?Math.round((x.venta/x.ly-1)*1000)/10:null;
+  out.push('· Venta: '+_eur0(x.venta)+(vs!==null?', '+(vs>0?'+':'')+vs.toFixed(1).replace('.',',')+' % frente a '+mesTxt+' del año pasado':al)+'.');
+ }
+ const m=x.mmv;
+ if(m&&m.obj>0&&m.cy!==null&&m.cy!==undefined) out.push('· Marcas Verdes: '+_eur0(m.cy)+(m.fecha?' hasta el '+dd(m.fecha):'')+', el '+Math.floor(m.cy/m.obj*100)+' % de lo vendido en todo '+mesTxt
+  +' del año pasado ('+_eur0(m.obj)+'). Dato provisional hasta el cierre del mes.');
+ return [(x.hasta?'Cómo está acabando '+mesTxt:'Cómo acabó '+mesTxt)+':',...out];
+}
 function psTextoObjetivos(tienda,semana,cache){
  return psObjetivosDe(tienda,semana,cache).map(o=>psEtiquetaObjetivo(o)+': '+psValorTexto(o)).join(' | ');
 }
@@ -7311,10 +7628,11 @@ function psMensajeCierre(tienda,nombre,semanaInicio,cierre,firma,extra){
  const objetivos=(cierre.objetivos||[]).filter(c=>c&&((c.objetivo!==null&&c.objetivo!==undefined)||c.indicador));
  const linea=c=>{
   if(c.indicador&&typeof a18F3Texto==='function') return '· '+a18F3Texto(c);
-  if(c.estado==='MANUAL'||c.estado==='SIN_DATO'||c.evaluacion==='manual') return '· '+psTextoCierre(c);
-  if(c.real===null||c.real===undefined) return '· '+psTextoCierre(c)+' (pendiente de cargar)';
+  const nota=typeof f5NotaCierre==='function'?f5NotaCierre(c):'';
+  if(c.estado==='MANUAL'||c.estado==='SIN_DATO'||c.evaluacion==='manual') return '· '+psTextoCierre(c)+nota;
+  if(c.real===null||c.real===undefined) return '· '+psTextoCierre(c)+' (pendiente de cargar)'+nota;
   const marca=c.cumplimiento_pct>=100?' · CONSEGUIDO':(c.cumplimiento_pct>=95?' · casi':'');
-  return '· '+psTextoCierre(c)+marca;
+  return '· '+psTextoCierre(c)+marca+nota;
  };
  // Tono (13/10/2026): reconocer lo que sale bien y animar cuando no, siempre con
  // las cifras. El tono lo da el resultado: objetivos si los hay, si no la venta.
@@ -7368,6 +7686,15 @@ function psMensajeCierre(tienda,nombre,semanaInicio,cierre,firma,extra){
  }
  // 03/11/2026 (coordinación): cómo va el mes (venta y Marcas Verdes frente a su objetivo).
  // Los objetivos del mes se mandan aparte, una vez, con «Copiar objetivos del mes».
+ // 12/12/2026: si el mes cambió dentro de la semana, antes se dice cómo acabó el anterior.
+ if(typeof psDatosMesAcabado==='function'){
+  try{
+   let acabado=psDatosMesAcabado(tienda,b.start);
+   if(acabado&&(pendientes||(typeof a18F4Trabaja==='function'&&!a18F4Trabaja(tienda,'mv',semanaInicio)))) acabado={...acabado,mmv:null};
+   const lineasAcabado=psLineasMesAcabado(acabado);
+   if(lineasAcabado.length) partes.push('',lineasAcabado.join('\n'));
+  }catch(e){ _faroLog('warn','psMensajeCierre mes acabado',e); }
+ }
  if(lineasMes.length) partes.push('',lineasMes.join('\n'));
  // 30/11/2026 (coordinación): un solo mensaje por tienda. El FOCO de la semana nueva va aquí.
  if(extra&&extra.foco) partes.push('',extra.foco);
@@ -7796,8 +8123,9 @@ async function psDescargaPlantilla(){
   ['Objetivos de la semana del '+fd(sem.objetivos)+' · resultados de la semana del '+fd(sem.resultados)+'.'],
   ['Cada hoja lleva su semana en la columna Semana; se puede cambiar.'],
   [''],
-  ['Hoja Objetivos: Tratamiento y Colorido selectivo de cada tienda. Escribe la venta del año pasado de esa semana (Venta LY €): el objetivo sale solo (+% crecimiento, 10 por defecto).'],
+  ['Hoja Objetivos: Tratamiento y Colorido selectivo de cada tienda. Escribe la venta del año pasado'+(_isoReferenciaLY(sem.objetivos)?' de la '+_isoReferenciaTexto(_isoReferenciaLY(sem.objetivos)):'')+' en Venta LY €: el objetivo sale solo (+% crecimiento, 10 por defecto).'],
   ['Para otro objetivo de la semana añade una fila: categoría, y o bien Venta LY + % (AUTOMÁTICO) o el Objetivo € escrito a mano (MANUAL).'],
+  ['Son los mismos días que compara la venta diaria. Si cambias la semana objetivo, cambia también el año y la semana de referencia.'],
   ['La semana 53 no lleva objetivo automático.'],
   ['Hoja Resultados: escribe el Resultado real €; diferencia, cumplimiento y SUPERADO / NO ALCANZADO salen solos.'],
   ['Hoja Venta: el objetivo de venta de cada tienda, como siempre.'],
@@ -7832,8 +8160,10 @@ async function psDescargaPlantilla(){
 // ─── 16I. OBJETIVOS Y RESULTADOS POR CATEGORÍA DE LA SEMANA (09/10/2026) ──
 // Plan Semanal → Fuentes de la semana → Objetivos. Cada coordinador, sus tiendas.
 // Tratamiento selectivo (08) y Colorido selectivo (03) se miden siempre; se pueden
-// añadir otras categorías. Objetivo AUTOMÁTICO = venta del año pasado en la MISMA
-// semana ISO (año + número, no la misma fecha) × (1 + %); o MANUAL (importe escrito).
+// añadir otras categorías. Objetivo AUTOMÁTICO = venta del año pasado de los
+// MISMOS DÍAS que compara la venta diaria (364 días antes, 12/12/2026) × (1 + %); o MANUAL
+// (importe escrito). Es la semana con el mismo número, menos el año que sigue a uno de 53
+// semanas: en 2027 la S1 se compara con la S2 de 2026. Antes, siempre el mismo número (09/10/2026).
 // La semana 53 no tiene objetivo automático (decisión de coordinación, 09/10/2026).
 // Objetivos en objetivos_semanales_faro (como siempre); resultados en
 // resultados_semanales_faro (nueva, propia de cada usuario).
@@ -7858,13 +8188,14 @@ function _isoLunesDe(anio,semana){
  return _dateISO(lunes1);
 }
 function _isoEtiqueta(iso){ return iso?_isoAnio(iso)+' · S'+_isoWeek(iso):''; }
-// Referencia del año pasado de una semana: mismo número, año anterior. S53: ninguna.
+// Referencia del año pasado de una semana: los mismos días, 364 antes. S53: ninguna.
 function _isoReferenciaLY(iso){
- const s=_isoWeek(iso), a=_isoAnio(iso);
- if(s===53) return null;
- const lunes=_isoLunesDe(a-1,s);
- return lunes?{anio:a-1,semana:s,lunes}:null;
+ if(!iso||_isoWeek(iso)===53) return null;
+ const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()-((d.getDay()+6)%7)-364);
+ const lunes=_dateISO(d); d.setDate(d.getDate()+5);
+ return {anio:_isoAnio(lunes),semana:_isoWeek(lunes),lunes,sabado:_dateISO(d)};
 }
+function _isoReferenciaTexto(ref){ const f=x=>x.split('-').reverse().join('/'); return ref?'S'+ref.semana+' de '+ref.anio+' (del '+f(ref.lunes)+' al '+f(ref.sabado)+')':''; }
 // Tratamiento / Colorido selectivo por texto o código, sin confundir «Tratamiento popular».
 function psFamiliaFija(texto){
  const t=String(texto??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
@@ -7938,7 +8269,7 @@ function psLeeHojaObjetivosSemana(filas,nombreHoja){
  const ix={tienda:c.ix('tienda'),anoRef:c.ix('ano referencia'),semRef:c.ix('semana referencia'),cat:c.ix('categoria'),ly:c.ix('venta ly'),pct:c.ix('crecimiento'),
   obj:c.ix('objetivo'),tipo:c.ix('tipo'),ano:c.ix('ano objetivo'),sem:c.ix('semana objetivo'),obs:c.ix('observaciones')};
  const v=(r,k)=>ix[k]>=0?r[ix[k]]:null;
- const registros=[], avisos=[];
+ const registros=[], avisos=[], otraRef=new Map();
  for(let i=c.fila+1;i<filas.length;i++){
   const r=filas[i]||[];
   const tienda=String(v(r,'tienda')??'').trim();
@@ -7953,12 +8284,16 @@ function psLeeHojaObjetivosSemana(filas,nombreHoja){
   if(!manual&&_isoWeek(lunes)===53){ if(ly!==null||obj!==null) avisos.push(nombreHoja+' fila '+(i+1)+': semana 53 sin objetivo automático.'); continue; }
   if(!manual&&ly!==null&&pct!==null&&obj===null) obj=Math.round(ly*(1+pct/100)*100)/100;
   if(obj===null) continue;   // fila de plantilla sin rellenar
+  // Hoja hecha con otra semana del año pasado (p. ej. S1 con S1 tras un año de 53 semanas): se avisa, no se cambia.
+  const refOk=manual?null:_isoReferenciaLY(lunes), semRef=Number(v(r,'semRef')), anoRef=Number(v(r,'anoRef'));
+  if(refOk&&semRef&&anoRef&&(semRef!==refOk.semana||anoRef!==refOk.anio)) { const k='la venta del año pasado es de la S'+semRef+' de '+anoRef+' y la que corresponde es la '+_isoReferenciaTexto(refOk); if(ly!==null) otraRef.set(k,(otraRef.get(k)||0)+1); }
   const refTxt=(v(r,'anoRef')&&v(r,'semRef'))?(v(r,'anoRef')+' S'+v(r,'semRef')):'año pasado';
   registros.push({tienda_cruda:tienda,semana_cruda:lunes,tipo_objetivo:cat.tipo,categoria:cat.categoria,descripcion:cat.nombre,familia:cat.familia,
    valor_objetivo:obj,unidad:'EUR',unidades_objetivo:null,valor_base:manual?null:ly,pct_aplicado:manual?null:pct,
    regla_objetivo:manual?'Manual':(refTxt+' '+(ly===null?'':psEuros(ly)+' ')+'+'+String(pct??PS_PCT_CRECIMIENTO).replace('.',',')+'%'),
    observaciones:psTexto(v(r,'obs')),hoja:nombreHoja,fila:i+1});
  }
+ for(const [k,n] of otraRef) avisos.unshift('REVISA LA SEMANA · '+nombreHoja+': '+k+' ('+n+' fila'+(n===1?'':'s')+').');
  return {registros,avisos};
 }
 function psLeeHojaResultadosSemana(filas,nombreHoja){
@@ -8054,7 +8389,7 @@ function psRenderSelSemana(){
  const total=t=>'<tr style="font-weight:700;border-top:2px solid var(--rule)"><td>Total</td><td>'+n0(t.ly)+'</td><td></td><td>'+n0(t.objetivo)+'</td><td>'+n0(t.real)+'</td>'
   +'<td>'+(t.estado?(t.estado.dif>=0?'+':'−')+_eur0(Math.abs(t.estado.dif)):'—')+'</td><td>'+(t.estado?pc(t.estado.cumpl):'—')+'</td><td>'+est(t.estado)+'</td></tr>';
  el.innerHTML='<div style="font-size:12px;margin:8px 0 4px"><b>Objetivos por categoría · '+_isoEtiqueta(semana)+'</b>'
-  +(ref?' · referencia '+ref.anio+' · S'+ref.semana+' · objetivo automático = año pasado + '+PS_PCT_CRECIMIENTO+' %':' · <span style="color:#92400e">semana 53: sin objetivo automático</span>')+'</div>'
+  +(ref?' · referencia '+_isoReferenciaTexto(ref)+' · objetivo automático = año pasado + '+PS_PCT_CRECIMIENTO+' %':' · <span style="color:#92400e">semana 53: sin objetivo automático</span>')+'</div>'
   +(psTablaResultadosOk===false?'<div style="font-size:11px;color:#92400e;margin-bottom:4px">Los resultados todavía no se pueden guardar: falta crear la tabla en Supabase.</div>':'')
   +bloques.map(b=>'<div style="font-size:11px;font-weight:700;margin-top:6px">'+psEsc(b.nombre)+'</div>'
    +'<div class="dtable"><table style="font-size:11px">'+cab+b.filas.map(fila).join('')+total(b.total)+'</table></div>').join('')
@@ -8152,7 +8487,7 @@ function psRenderImportacion(){
    +(semanas.length?' · S'+semanas.map(s=>_isoWeek(s)).join(', S'):'')+'</span></div>'
    +(filasF.length&&faltan.length?'<div style="color:#92400e">Sin objetivo en este fichero: '+psEsc(faltan.join(', '))+'</div>':'')
    +(res?'<div style="color:var(--ink-soft)">Además trae '+res+' resultado(s) de familia para el cierre.</div>':'')
-   +((l.avisos||[]).length?'<div style="color:var(--ink-faint)">'+psEsc(l.avisos.join(' '))+'</div>':'')
+   +((l.avisos||[]).length?'<div style="color:'+(/^REVISA/.test(l.avisos[0])?'#92400e;font-weight:700':'var(--ink-faint)')+'">'+psEsc(l.avisos.join(' '))+'</div>':'')
    +(rech.length?'<div style="color:var(--red)">No se cargan: '+psEsc(rech.slice(0,6).map(x=>(x.hoja||'')+' fila '+x.fila+' → '+x.motivo).join(' · '))+(rech.length>6?' · y '+(rech.length-6)+' más':'')+'</div>':'')
    +'</div>';
  }).join('');
@@ -8261,7 +8596,8 @@ function psRenderTablaSelectivo(imp){
  return '<div style="border:1px solid var(--rule);border-radius:8px;padding:8px 10px;margin:8px 0">'
   +'<div style="font-size:12px;font-weight:800">Objetivo de Selectivo por familia · S'+_isoWeek(ed.semana)+'</div>'
   +'<div style="font-size:11px;color:var(--ink-soft);margin-bottom:6px">Objetivo = LY de la familia × (1 + %). El % por defecto sale de la regla del plan ('
-  +psEsc(String(psPctReglaSelectivo(_planLee('planReglaObjetivo'))).replace('.',','))+'%). Cambia el %, el importe o las unidades y pulsa fuera de la casilla.</div>'
+  +psEsc(String(psPctReglaSelectivo(_planLee('planReglaObjetivo'))).replace('.',','))+'%). Cambia el %, el importe o las unidades y pulsa fuera de la casilla.'
+  +(_isoReferenciaLY(ed.semana)?' LY: venta de la '+_isoReferenciaTexto(_isoReferenciaLY(ed.semana))+', los mismos días que la venta diaria.':'')+'</div>'
   +'<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;min-width:640px"><thead><tr style="text-align:left;color:var(--ink-soft);font-size:11px">'
   +'<th style="padding:4px 6px">Tienda</th><th style="padding:4px 6px">Familia</th><th style="padding:4px 6px">LY €</th><th style="padding:4px 6px">%</th><th style="padding:4px 6px">Objetivo €</th><th style="padding:4px 6px">Uds</th><th style="padding:4px 6px">Origen del %</th><th style="padding:4px 6px">Estado</th></tr></thead><tbody>'
   +filas+totales+'</tbody></table></div></div>';
@@ -8331,9 +8667,11 @@ function psRenderTablaVenta(imp){
 }
 
 async function psGuardaFilas(filas,fuente){
- // A18 · F2: lo ya comunicado no cambia sin avisar (hasta el histórico de F5).
+ // A18 · F2 y F5: lo ya comunicado no cambia sin motivo.
  if(typeof a18F2Guardia==='function'){ const g=await a18F2Guardia(filas); filas=g.filas; if(!filas.length) return []; }
  const payload=filas.map(f=>psPayload(f,currentUserId,f.fuente_forzada||fuente,f.archivo_origen||null));
+ // El motivo viaja en la fila; la base lo pasa al histórico y lo vacía. Solo si F5 está aplicado.
+ if(typeof f5Disponible!=='undefined'&&f5Disponible===true) payload.forEach((p,i)=>{ p.motivo_cambio=filas[i]._motivo||null; });
  const porClave={};
  for(const p of payload){ const k=psConflicto(p); (porClave[k]=porClave[k]||[]).push(p); }
  const resultados=[];
@@ -8709,10 +9047,40 @@ function gsTiendaDePlantilla(filas){
 
 // Devuelve las filas de foco de un libro, sin validar todavía tienda ni semana.
 // hojas: [{nombre, filas:[[celda,...],...]}] tal como sale de sheet_to_json.
+// Cambio de año (12/12/2026), solo en la importación a mano (opciones.hoy):
+//  · sin temporada escrita, cada semana es la más reciente que no pase de dos semanas vista;
+//  · con temporada, «Semana 1» debajo de la 52 o la 53 es del año siguiente;
+//  · una plantilla ya acabada usada otra vez: decide la fecha de envío y, si no la hay, la
+//    fila queda como semana_dudosa y se pregunta (gsAsignaAnio). Nunca se supone.
 function gsLeeFocoLibro(hojas,opciones){
  const op=opciones||{};
  const avisos=[];
- const anio=gsAnioDelLibro(hojas)||op.anioPorDefecto||null;
+ const temporada=gsAnioDelLibro(hojas);
+ const anio=temporada||op.anioPorDefecto||null;
+ const limiteHoy=op.hoy?gsSumaDias(gsLunes(op.hoy),14):null, desdeHoy=op.hoy?gsSumaDias(gsLunes(op.hoy),-28):null;
+ const numero=v=>{ if(gsFecha(v)&&!(typeof v==='number'&&v>=1&&v<=53)) return null; const m=String(v??'').trim().match(/^(?:semana|sem|s)?\.?\s*(\d{1,2})$/i); return m?Number(m[1]):null; };
+ const anioDeSemana=lunes=>Number(gsSumaDias(lunes,3).slice(0,4));
+ const distancia=(a,b)=>Math.abs(new Date(a+'T12:00:00')-new Date(b+'T12:00:00'))/864e5;
+ // {semana, dudosa?, movida?}
+ const colocaSemana=(cruda,envio,siguiente)=>{
+  const directa=gsSemanaDesde(cruda,anio), n=numero(cruda);
+  if(!op.hoy||n===null) return {semana:directa};
+  if(!temporada){
+   const y=anioDeSemana(limiteHoy);
+   for(let a=y;a>=y-6;a--){ const s=gsLunesSemanaISO(a,n); if(s&&s<=limiteHoy) return {semana:s}; }
+   return {semana:null};
+  }
+  if(siguiente) return {semana:gsLunesSemanaISO(temporada+1,n),movida:true};
+  if(!directa){
+   // La 53 en la plantilla de un año que no la tiene: es la del año que acaba de terminar.
+   const ant=gsLunesSemanaISO(temporada-1,n);
+   return ant&&ant>=desdeHoy&&ant<=limiteHoy?{semana:ant,movida:true}:{semana:null};
+  }
+  const otra=gsLunesSemanaISO(temporada+1,n);
+  if(!otra||otra<desdeHoy||otra>limiteHoy||anioDeSemana(gsLunes(gsSumaDias(op.hoy,7)))<=temporada) return {semana:directa};
+  if(envio&&Math.min(distancia(envio,directa),distancia(envio,otra))<=45) return distancia(envio,otra)<distancia(envio,directa)?{semana:otra,movida:true}:{semana:directa};
+  return {semana:directa,dudosa:{temporada,esta:directa,siguiente:otra}};
+ };
  for(const h of hojas||[]){
   const filas=h.filas||[];
   let cab=-1, mapa=null;
@@ -8723,20 +9091,25 @@ function gsLeeFocoLibro(hojas,opciones){
   if(cab<0) continue;
   const formato=mapa.tienda!==undefined?'TABLA':'DRIVE_FOCO_SEMANAL';
   const tiendaPlantilla=formato==='DRIVE_FOCO_SEMANAL'?gsTiendaDePlantilla(filas):null;
-  if(formato==='DRIVE_FOCO_SEMANAL'&&!gsAnioDelLibro(hojas)) avisos.push('El fichero no dice la temporada: se toma el año '+(anio||'desconocido')+'.');
-  const salida=[];
-  let soloCumplimiento=0;
+  if(formato==='DRIVE_FOCO_SEMANAL'&&!temporada) avisos.push(op.hoy?'El fichero no dice la temporada: cada semana se coloca en su fecha más reciente.':'El fichero no dice la temporada: se toma el año '+(anio||'desconocido')+'.');
+  const salida=[], movidas=[];
+  let soloCumplimiento=0, ultimaSemana=null, siguiente=false;
   for(let i=cab+1;i<filas.length;i++){
    const r=filas[i]||[];
    const val=campo=>mapa[campo]===undefined?null:gsTexto(r[mapa[campo]]);
    const kpiTxt=val('kpi'), accion=val('accion'), obs=val('observaciones'), problema=val('problema');
+   // En la plantilla las semanas van seguidas: de la 50-53 a la 1-5 se cambia de año.
+   if(formato==='DRIVE_FOCO_SEMANAL'){ const n=numero(r[mapa.semana]); if(n!==null){ if(ultimaSemana>=50&&n<=5) siguiente=true; if(!temporada||gsLunesSemanaISO(temporada,n)) ultimaSemana=n; } }
    if(!kpiTxt&&!accion&&!obs&&!problema){ if(val('cumplio')) soloCumplimiento++; continue; }
    const semCruda=mapa.semana===undefined?null:r[mapa.semana];
    let fechaEnvio=mapa.fechaEnvio===undefined?null:gsFecha(r[mapa.fechaEnvio]);
+   const sitio=colocaSemana(semCruda,fechaEnvio,siguiente);
+   if(sitio.movida&&sitio.semana) movidas.push(String(semCruda).trim()+' → '+sitio.semana.split('-').reverse().join('/'));
    salida.push({
     fila_origen:i+1,
     semana_cruda:String(semCruda??'').trim(),
-    semana_inicio:gsSemanaDesde(semCruda,anio),
+    semana_inicio:sitio.semana,
+    ...(sitio.dudosa?{semana_dudosa:sitio.dudosa}:{}),
     tienda_cruda:formato==='TABLA'?String(val('tienda')??''):(tiendaPlantilla?String(tiendaPlantilla.cruda??''):''),
     tienda:formato==='TABLA'?gsTiendaDesde(val('tienda')):(tiendaPlantilla?tiendaPlantilla.id:null),
     kpi_principal:gsNormalizaKpi(kpiTxt),
@@ -8754,6 +9127,7 @@ function gsLeeFocoLibro(hojas,opciones){
     formato_origen:formato
    });
   }
+  if(movidas.length) avisos.push('La plantilla es de la temporada '+temporada+', pero por el orden de las semanas o la fecha de envío se colocan así: '+movidas.join(', ')+'.');
   if(soloCumplimiento) avisos.push(soloCumplimiento+' fila(s) solo dicen si se cumplió, sin foco: no se guardan.');
   return {ok:true,formato,hoja:h.nombre,anio,tiendaArchivo:tiendaPlantilla?tiendaPlantilla.id:null,
    tiendaArchivoCruda:tiendaPlantilla?String(tiendaPlantilla.cruda??''):'',filas:salida,avisos};
@@ -8770,6 +9144,7 @@ function gsValidaFilas(filas,autorizadas,hoy){
   if(!f.tienda) motivo=f.formato_origen==='DRIVE_FOCO_SEMANAL'?'el fichero no tiene la tienda elegida':'tienda no reconocida ('+(f.tienda_cruda||'vacía')+')';
   else if(!(autorizadas||[]).includes(f.tienda)) motivo='tienda '+f.tienda+' no autorizada';
   else if(!f.semana_inicio) motivo='semana no reconocida ('+(f.semana_cruda||'vacía')+')';
+  else if(f.semana_dudosa) motivo='no se sabe si es de '+f.semana_dudosa.temporada+' o de '+(f.semana_dudosa.temporada+1)+': elígelo en este fichero';
   else if(f.semana_inicio>limite) motivo='semana del '+f.semana_inicio+': más de dos semanas vista';
   if(motivo){ rechazadas.push({...f,motivo}); continue; }
   const fila={...f,semana_fin:gsSumaDias(f.semana_inicio,6)};
@@ -8879,7 +9254,7 @@ async function gsLeeFicherosFoco(input){
     ?XLSX.read(new TextDecoder('utf-8').decode(buffer),{type:'string'})
     :XLSX.read(new Uint8Array(buffer),{type:'array'});
    const hojas=wb.SheetNames.map(n=>({nombre:n,filas:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})}));
-   gsImportacion.push({nombre:file.name,hash,lectura:gsLeeFocoLibro(hojas,{anioPorDefecto:new Date().getFullYear()}),tiendaManual:null});
+   gsImportacion.push({nombre:file.name,hash,lectura:gsLeeFocoLibro(hojas,{anioPorDefecto:new Date().getFullYear(),hoy:gsISO(new Date())}),tiendaManual:null});
   }catch(e){
    gsImportacion.push({nombre:file.name,hash:null,lectura:{ok:false,error:'No se ha podido leer: '+e.message,filas:[],avisos:[]},tiendaManual:null});
   }
@@ -8896,13 +9271,23 @@ async function gsAsignaTienda(indice,tienda){
  await gsRenderImportacion();
 }
 
-// Junta todas las filas leídas, con la tienda elegida a mano donde haga falta.
+// Año de las semanas dudosas de un fichero: 'esta' (la temporada escrita) o 'siguiente'.
+async function gsAsignaAnio(indice,valor){
+ const f=gsImportacion[indice];
+ if(!f) return;
+ f.anioManual=valor||null;
+ gsImportacion._aGuardar=[];
+ await gsRenderImportacion();
+}
+
+// Junta todas las filas leídas, con la tienda y el año elegidos a mano donde haga falta.
 function gsFilasImportacion(){
  const todas=[];
  gsImportacion.forEach((f,i)=>{
   for(const fila of (f.lectura.filas||[])){
    const t=fila.tienda||(f.tiendaManual&&fila.formato_origen==='DRIVE_FOCO_SEMANAL'?f.tiendaManual:null);
-   todas.push({...fila,tienda:t,archivo_nombre:f.nombre,archivo_hash:f.hash,_fichero:i});
+   const anioElegido=fila.semana_dudosa&&f.anioManual?{semana_inicio:fila.semana_dudosa[f.anioManual],semana_dudosa:null}:{};
+   todas.push({...fila,...anioElegido,tienda:t,archivo_nombre:f.nombre,archivo_hash:f.hash,_fichero:i});
   }
  });
  return todas;
@@ -8943,6 +9328,12 @@ async function gsRenderImportacion(){
   const selector=(l.ok&&l.formato==='DRIVE_FOCO_SEMANAL'&&!l.tiendaArchivo)
    ?'<div style="margin:6px 0;font-size:11px;color:#92400e"><b>Este fichero no tiene la tienda elegida'+(l.tiendaArchivoCruda?' («'+gsEsc(l.tiendaArchivoCruda)+'»)':'')+'.</b> Elígela: '
     +'<select onchange="gsAsignaTienda('+i+',this.value)" style="font-size:11px"><option value="">—</option>'+opciones.replace('value="'+gsEsc(f.tiendaManual||'')+'"','value="'+gsEsc(f.tiendaManual||'')+'" selected')+'</select></div>':'';
+  const dudosas=(l.filas||[]).filter(x=>x.semana_dudosa), dd=s=>s.split('-').reverse().join('/');
+  const selectorAnio=dudosas.length
+   ?'<div style="margin:6px 0;font-size:11px;color:#92400e"><b>La plantilla es de la temporada '+dudosas[0].semana_dudosa.temporada+', que ya ha terminado.</b> ¿De qué año es '+gsEsc(dudosas.map(x=>x.semana_cruda).join(', '))+'? '
+    +'<select onchange="gsAsignaAnio('+i+',this.value)" style="font-size:11px"><option value="">—</option>'
+    +['esta','siguiente'].map((k,j)=>'<option value="'+k+'"'+(f.anioManual===k?' selected':'')+'>'+(dudosas[0].semana_dudosa.temporada+j)+' (empieza el '+dd(dudosas[0].semana_dudosa[k])+')</option>').join('')+'</select>'
+    +(f.anioManual?'':' Hasta que lo elijas no se guarda.')+'</div>':'';
   const filasHtml=filasFichero.map(x=>{
    const color=x.estado_import==='NUEVO'?'var(--green)':(x.estado_import==='CAMBIA'?'#92400e':'var(--ink-faint)');
    return '<tr style="border-top:1px solid var(--rule)">'
@@ -8959,7 +9350,7 @@ async function gsRenderImportacion(){
    +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px"><b>'+gsEsc(f.nombre)+'</b>'
    +'<span style="color:var(--ink-soft)">'+(l.ok?((tienda?gsEsc(tienda)+' · ':'')+rango+' · '+filasFichero.length+' foco(s)'):'')+'</span></div>'
    +(l.ok?'':'<div style="font-size:11px;color:var(--red)">'+gsEsc(l.error)+'</div>')
-   +selector+repetido
+   +selector+selectorAnio+repetido
    +((l.avisos||[]).length?'<div style="font-size:11px;color:var(--ink-faint)">'+gsEsc(l.avisos.join(' '))+'</div>':'')
    +(filasHtml?'<details style="margin-top:4px"><summary style="cursor:pointer;font-size:11px">Ver focos</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr style="text-align:left;color:var(--ink-soft)"><th style="padding:3px 6px">Semana</th><th style="padding:3px 6px">KPI</th><th style="padding:3px 6px">Acción</th><th style="padding:3px 6px">Estado</th></tr></thead><tbody>'+filasHtml+'</tbody></table></div></details>':'')
    +rechHtml+'</div>';
@@ -9909,6 +10300,7 @@ function _dirFilaGrupo(g,campo,palancas){
 function renderDireccion(){
  const tarjetas=document.getElementById('dirTarjetas');
  if(!tarjetas) return;
+ if(typeof f5BotonDireccion==='function'&&_faroVeDireccion()) f5BotonDireccion();
  const vacio=(txt)=>{ tarjetas.innerHTML='<div style="padding:14px;color:var(--ink-soft);font-size:12px">'+txt+'</div>';
   ['dirEnsenas','dirCoords','dirRanking','dirFiltros','dirEstado'].forEach(i=>{const e=document.getElementById(i);if(e)e.innerHTML='';}); };
  if(!_faroVeDireccion()) return vacio('Esta vista es solo para dirección y gerencia.');
@@ -14689,19 +15081,39 @@ function _promoAyerAbierto(hoy){
  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 
-// "CAMPAÑA CAPILAR (14/9 AL 27/9)" → fechas y nombre.
-function _promoCampanaTitulo(data){
+// "CAMPAÑA CAPILAR (14/9 AL 27/9)" → fechas y nombre. El título no dice el año (12/12/2026):
+// es el que deja la campaña más cerca de ref (hoy o, si ya está guardada, su inicio). Si empieza
+// en un mes y acaba en otro anterior («28/12 AL 10/1»), acaba al año siguiente.
+function _promoCampanaTitulo(data,ref){
  for(let i=0;i<Math.min(4,data.length);i++){
   for(const celda of (data[i]||[])){
    const t=String(celda??'').trim();
    if(!t) continue;
    const m=t.match(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*(?:al|a|-)\s*(\d{1,2})\s*[\/.-]\s*(\d{1,2})/i);
    if(!m) continue;
-   const ano=new Date().getFullYear();
-   const dia=(d,mes)=>ano+'-'+String(mes).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+   const hoy=new Date(), r=/^(\d{4})-(\d{2})-(\d{2})$/.exec(ref||'');
+   const cerca=r?Date.UTC(+r[1],r[2]-1,+r[3]):Date.UTC(hoy.getFullYear(),hoy.getMonth(),hoy.getDate());
+   // null si el día no existe ese año (un 29/2) o nunca (un 31/2).
+   const dia=(a,mes,d)=>{ const x=new Date(Date.UTC(a,mes-1,d)); return x.getUTCMonth()===mes-1&&x.getUTCDate()===+d?x.getTime():null; };
+   const ano=new Date(cerca).getUTCFullYear();
+   let mejor=null;
+   for(let a=ano-8;a<=ano+8;a++){
+    const ini=dia(a,m[2],m[1]);
+    let fin=dia(a,m[4],m[3]);
+    if(+m[4]<+m[2]){
+     // Más de cuatro meses no es una campaña: son fechas mal escritas, y se dejan para que avise al guardar.
+     const sig=dia(a+1,m[4],m[3]);
+     if(sig!==null&&ini!==null&&sig-ini<=120*864e5) fin=sig;
+    }
+    if(ini===null||fin===null) continue;
+    const lejos=cerca<ini?ini-cerca:Math.max(0,cerca-fin);
+    if(!mejor||lejos<mejor.lejos) mejor={ini,fin,lejos};
+   }
+   if(!mejor) continue;
+   const iso=x=>new Date(x).toISOString().slice(0,10);
    return {
-    ini:dia(m[1],m[2]),
-    fin:dia(m[3],m[4]),
+    ini:iso(mejor.ini),
+    fin:iso(mejor.fin),
     nombre:t.replace(/\s*\(.*$/,'').trim()
    };
   }
@@ -14748,7 +15160,9 @@ function handlePromoExcel(input){
     if(ini||fin){ fechasFichero={ini,fin}; break; }
    }
    // El de campaña no lleva "Fecha Inicial": lleva el rango en el título.
-   const titulo=campana?_promoCampanaTitulo(data):null;
+   // En una campaña ya guardada manda el año de su inicio: volver a subir el fichero no lo cambia.
+   const guardada=document.getElementById('promoId')?.value?document.getElementById('promoStart')?.value:null;
+   const titulo=campana?_promoCampanaTitulo(data,guardada):null;
    if(!fechasFichero&&titulo) fechasFichero={ini:titulo.ini,fin:titulo.fin};
 
    if(fechasFichero){
@@ -17849,6 +18263,114 @@ function _seguimientoSolapaKpis(filas,fecha,tipoPeriodo,tiendas){
  const dias=_fechasDeFila({fecha,tipo_periodo:tipoPeriodo||'dia'});
  return _cargasQueSolapan(filas,'KPIS_TIENDAS_FARO',tiendas,dias[0],dias.at(-1));
 }
+// ── Un KPIS con días de dos meses (12/12/2026) ──────────────────────────
+// La hoja «dia» trae una sola fila por tienda con el total del periodo: no se puede
+// separar día a día. La hoja «mes» sí dice qué parte es del mes nuevo (del día 1 a
+// FECHA FIN); el resto del periodo es del mes anterior. Cada parte se guarda en su mes.
+// Si algo no cuadra en alguna tienda, no se separa: se piden los ficheros por separado.
+const KPIS_SEPARADO_MARCA=' · separado por mes';
+// Primer día del mes en que cierran todas las tiendas: ahí un 0 € es correcto.
+const KPIS_FARO_PRIMERO_CERRADO=['01-01','05-01'];
+function _kpisFaroAbiertosEntre(ini,fin){
+ const out=[];
+ for(let d=new Date(ini+'T12:00:00');_dateISO(d)<=fin;d.setDate(d.getDate()+1)){
+  const f=_dateISO(d);
+  if(d.getDay()!==0&&!KPIS_FARO_PRIMERO_CERRADO.includes(f.slice(5))) out.push(f);
+ }
+ return out;
+}
+// tiendas: las de extractKpisTiendasFaro · mesDe: Map tienda → fila de la hoja «mes».
+function _kpisFaroSeparaPorMes(dia,tiendas,mesDe){
+ const c=f=>f.slice(8,10)+'/'+f.slice(5,7)+'/'+f.slice(0,4);
+ const primero=dia.fin.slice(0,8)+'01', v=new Date(primero+'T12:00:00'); v.setDate(0);
+ const ultimo=_dateISO(v);
+ if(ultimo.slice(0,7)!==dia.inicio.slice(0,7)) return {ok:false,error:'La hoja «dia» abarca más de dos meses (del '+c(dia.inicio)+' al '+c(dia.fin)+') y no se puede separar. Pide un fichero por cada mes.'};
+ const pide=' No se ha separado. Pide dos ficheros: uno del '+c(dia.inicio)+' al '+c(ultimo)+' y otro del '+c(primero)+' al '+c(dia.fin)+'.';
+ const cab='La hoja «dia» junta días de dos meses (del '+c(dia.inicio)+' al '+c(dia.fin)+') y ';
+ if(dia.rangosDistintos) return {ok:false,error:cab+'trae fechas distintas según la tienda.'+pide};
+ const malas=tiendas.filter(t=>{ const m=mesDe.get(t.id); return !m||m.inicio!==primero||m.fin!==dia.fin; });
+ if(malas.length){
+  const m=mesDe.get(malas[0].id);
+  return {ok:false,error:cab+'la hoja «mes» no sirve para separarlos: tiene que ir del '+c(primero)+' al '+c(dia.fin)+' y '
+   +(m?'va del '+(m.inicio?c(m.inicio):'(sin fecha)')+' al '+(m.fin?c(m.fin):'(sin fecha)'):'no trae la tienda')+' ('+malas.map(t=>t.id).join(', ')+').'+pide};
+ }
+ const campos=[['ventas','venta',1],['ventasLY','venta del año pasado',1],['tick','tickets',0],['tickLY','tickets del año pasado',0],['lineas','líneas',0],['lineasLY','líneas del año pasado',0]];
+ const hay=x=>x!==null&&x!==undefined;
+ const abreViejo=_kpisFaroAbiertosEntre(dia.inicio,ultimo).length>0, abreNuevo=_kpisFaroAbiertosEntre(primero,dia.fin).length>0;
+ const fallos=[], viejo=[], nuevo=[];
+ for(const t of tiendas){
+  const m=mesDe.get(t.id), a={}, b={}, mal=[];
+  for(const [k,nombre,margen] of campos){
+   const d=t.dia[k], n=m[k];
+   if(!hay(d)&&!hay(n)){ a[k]=null; b[k]=null; continue; }
+   if(!hay(d)||!hay(n)){
+    // Sin líneas en una de las dos hojas solo se pierde el UPT; lo demás hace falta.
+    if(k==='lineas'||k==='lineasLY'||Number(hay(d)?d:n)===0){ a[k]=null; b[k]=null; continue; }
+    mal.push('falta '+nombre+' en la hoja «'+(hay(d)?'mes':'dia')+'»'); continue;
+   }
+   const resto=Math.round((d-n)*10000)/10000;
+   if(resto< -margen){ mal.push(nombre+' del mes mayor que la del periodo'); continue; }
+   a[k]=Math.max(0,resto); b[k]=n;
+  }
+  if(!mal.length&&Number(t.dia.ventas)>0){
+   // Un día abierto sin venta es casi siempre una hoja «mes» atrasada (pasó el 13/10/2026).
+   if(abreNuevo&&!(b.ventas>0)) mal.push('sin venta en el mes nuevo');
+   if(abreViejo&&!(a.ventas>1)) mal.push('sin venta en el mes anterior');
+   if((a.ventas>1)!==(a.tick>0)||(b.ventas>0)!==(b.tick>0)) mal.push('venta y tickets no casan');
+  }
+  if(mal.length){ fallos.push(t.id+' ('+mal.join(', ')+')'); continue; }
+  viejo.push({id:t.id,dia:{...a,entradas:null,entradasLY:null},mes:null,semanales:null});
+  nuevo.push({id:t.id,dia:{...b,entradas:null,entradasLY:null},mes:t.mes,semanales:t.semanales});
+ }
+ if(fallos.length) return {ok:false,error:cab+'el reparto no cuadra en '+fallos.length+' tienda(s): '+fallos.slice(0,6).join('; ')+(fallos.length>6?'…':'')+'.'+pide};
+ const parte=(inicio,fin,ts)=>{ const dias=_diasNaturalesEntre(inicio,fin); return {inicio,fin,dias,tipoPeriodo:dias>1?'bloque':'dia',tiendas:ts}; };
+ return {ok:true,partes:[parte(dia.inicio,ultimo,viejo),parte(primero,dia.fin,nuevo)]};
+}
+// Qué se guarda de cada parte según lo que ya hay. Lo separado antes se sustituye; una
+// carga directa que coincide se respeta; si no coincide, o cruza los dos meses, choca.
+function _kpisFaroPlanSeparado(partes,filas){
+ const chocan=[];
+ const out=partes.map(p=>{
+  const respetadas=[], guardar=[];
+  for(const t of p.tiendas){
+   const suyas=_cargasQueSolapan(filas,'KPIS_TIENDAS_FARO',[t.id],p.inicio,p.fin)
+    .filter(r=>!(String(r.archivo_nombre||'').endsWith(KPIS_SEPARADO_MARCA)&&r.fecha===p.inicio));
+   if(!suyas.length){ guardar.push(t); continue; }
+   // El mismo día subido por dos usuarios cuenta una vez.
+   const porFecha=[...new Map(suyas.map(r=>[r.fecha,r])).values()];
+   const dentro=porFecha.every(r=>_fechasDeFila(r).every(f=>f>=p.inicio&&f<=p.fin));
+   const suma=k=>porFecha.reduce((s,r)=>s+(Number(r[k])||0),0);
+   if(dentro&&Math.abs(suma('ventas')-(Number(t.dia.ventas)||0))<=1&&suma('tickets')===(Number(t.dia.tick)||0)) respetadas.push(t.id);
+   else chocan.push(...suyas);
+  }
+  return {...p,tiendas:guardar,respetadas};
+ });
+ return {partes:out,chocan};
+}
+// «CY cerrado» y «LY cerrado» son solo de la parte que está a 0; si ninguna lo está, o con
+// otra marca, valen para las dos, como en cualquier bloque.
+function _kpisFaroMarcaParte(marca,partes,p){
+ const k=marca==='cy_cerrado'?'ventas':(marca==='ly_cerrado'?'ventasLY':null);
+ if(!k) return marca;
+ const cero=x=>x.tiendas.every(t=>!(Number(t.dia[k])>0));
+ return partes.some(cero)&&!cero(p)?'normal':marca;
+}
+// El reparto, para verlo antes de guardar.
+function _kpisFaroTextoSeparado(partes){
+ const c=f=>f.slice(8,10)+'/'+f.slice(5,7)+'/'+f.slice(0,4), rot=p=>p.inicio===p.fin?c(p.inicio):c(p.inicio)+' al '+c(p.fin);
+ const eur=v=>v===null||v===undefined?'—':_milesES(Math.round(v))+' €', n=v=>v===null||v===undefined?'—':_milesES(v);
+ const suma=(p,k)=>p.tiendas.reduce((s,t)=>s+(Number(t.dia[k])||0),0);
+ const td='padding:3px 8px;text-align:right;border-top:1px solid var(--rule);white-space:nowrap', ti=td.replace('right','left');
+ const fila=(nombre,d)=>'<tr><td style="'+ti+'">'+nombre+'</td>'+d.map(x=>'<td style="'+td+'">'+eur(x.ventas)+'</td><td style="'+td+'">'+eur(x.ventasLY)+'</td><td style="'+td+'">'+n(x.tick)+'</td>').join('')+'</tr>';
+ const total=partes.map(p=>({ventas:suma(p,'ventas'),ventasLY:suma(p,'ventasLY'),tick:suma(p,'tick')}));
+ const cab='<tr><th style="'+ti+'">Tienda</th>'+partes.map(p=>'<th colspan="3" style="'+td+'">'+rot(p)+'</th>').join('')+'</tr>'
+  +'<tr><th></th>'+partes.map(()=>'<th style="'+td+'">Venta</th><th style="'+td+'">Año pasado</th><th style="'+td+'">Tickets</th>').join('')+'</tr>';
+ return '<div style="margin:8px 0;padding:10px;border:1px solid var(--rule);border-radius:6px"><b>Este fichero junta días de dos meses: FARO lo guardará separado.</b>'
+  +'<br>La parte del mes nuevo sale de la hoja «mes»; la del anterior, de restarla al total. Comprueba el reparto antes de confirmar.'
+  +'<div style="overflow-x:auto;margin-top:6px"><table style="border-collapse:collapse;font-size:11px">'+cab+fila('<b>Total</b>',total)
+  +partes[0].tiendas.map((t,i)=>fila(t.id,[t.dia,partes[1].tiendas[i].dia])).join('')+'</table></div>'
+  +'<div style="margin-top:6px">Las entradas de la hoja «followup» no se pueden separar y no se guardan. La marca de comparabilidad, si eliges una, se aplica a las dos partes; «CY cerrado» o «LY cerrado», solo a la que esté a 0 €.</div></div>';
+}
 function _diasNaturalesEntre(desde,hasta){
  if(!desde||!hasta||hasta<desde) return null;
  return Math.round((new Date(hasta+'T12:00:00')-new Date(desde+'T12:00:00'))/86400000)+1;
@@ -17910,7 +18432,14 @@ const tiendas=dia.tiendas.filter(t=>t.inicio===dia.inicio&&t.fin===dia.fin).map(
 const sinMes=tiendas.filter(t=>mesValido&&!t.mes).map(t=>t.id);
  if(sinMes.length) avisos.push('Sin fila en la hoja «mes»: '+sinMes.join(', ')+'.');
  const dias=_diasNaturalesEntre(dia.inicio,dia.fin);
- return {ok:true,tiendas,dia:{inicio:dia.inicio,fin:dia.fin,dias},mes:{inicio:mes.inicio,fin:mes.fin,valido:mesValido},
+ // Días de dos meses: se separan por mes o no se importa (12/12/2026).
+ let partes=null;
+ if(dia.inicio.slice(0,7)!==dia.fin.slice(0,7)){
+  const sep=_kpisFaroSeparaPorMes(dia,tiendas,mesDe);
+  if(!sep.ok) return {ok:false,error:sep.error};
+  partes=sep.partes;
+ }
+ return {ok:true,tiendas,partes,dia:{inicio:dia.inicio,fin:dia.fin,dias},mes:{inicio:mes.inicio,fin:mes.fin,valido:mesValido},
   tipoPeriodo:dias>1?'bloque':'dia',avisos,faltantes};
 }
 // A la forma {id, day, month} que usa saveDailyHistory. Ventas con IVA, tal cual.
@@ -18028,6 +18557,25 @@ function _kpisFaroFollowupAExtraccion(elegido,tiendasDia,fecha,filasGuardadas){
   return {id:f.id,day:{sales:null,salesLY:null,tick:d.tick??null,tickLY:d.tickLY??null,
    entradas:ent,entradasLY:entLY,conversion:null}};
  }).filter(x=>x.day.entradas!==null);
+}
+// Guarda cada parte en su mes. El acumulado del mes es del mes nuevo y lleva su fecha,
+// no la de inicio del fichero. guardadas: se va rellenando, para avisar si falla a medias.
+async function _kpisFaroGuardaSeparado(plan,l,nombre,semanal,comparabilidad,guardadas){
+ const c=f=>f.split('-').reverse().join('/');
+ const rot=p=>p.inicio===p.fin?c(p.inicio):c(p.inicio)+' al '+c(p.fin);
+ const trabajo=plan.partes.map((p,i)=>{
+  const nueva=i===plan.partes.length-1, sem=nueva?semanal:'pending', marca=_kpisFaroMarcaParte(comparabilidad,l.partes,l.partes[i]);
+  const filas=_kpisFaroAExtraccion(p,sem==='updated').extracted;
+  return {p,nueva,sem,marca,filas:filas.length?_proponerCierresPorTienda(filas,marca,rot(p)):filas};
+ });
+ for(const {p,nueva,sem,marca,filas} of trabajo){
+  if(p.respetadas.length) _persistNota('Ya cargado: '+rot(p),{ok:true,tabla:'datos_diarios_faro',mensaje:p.respetadas.join(', ')+': ya tenían esos días y coinciden. No se tocan.'});
+  if(!filas.length) continue;
+  await saveDailyHistory(filas,p.inicio,nombre+KPIS_SEPARADO_MARCA,sem,'KPIS_TIENDAS_FARO',p.tipoPeriodo,marca,null,p.dias);
+  guardadas.push(rot(p));
+  if(nueva) await saveMonthHistory(filas,p.inicio,nombre+KPIS_SEPARADO_MARCA,p.fin,'KPIS_TIENDAS_FARO_MES');
+ }
+ _persistNota('Entradas (hoja followup)',{ok:'parcial',tabla:'datos_diarios_faro',mensaje:'No se guardan: el fichero junta días de dos meses y las entradas no se pueden separar.'});
 }
 async function _kpisFaroGuardaFollowup(l,nombre,comparabilidad){
  const hoja=(currentWorkbook?.SheetNames||[]).find(n=>_normText(n)==='followup');
@@ -20490,6 +21038,7 @@ function _textoKpisFaro(l){
     :'Hoja «dia»: <b>'+c(l.dia.inicio)+'</b>.')
   +'<br>Hoja «mes»: '+(l.mes.valido?'acumulado del <b>'+c(l.mes.inicio)+' al '+c(l.mes.fin)+'</b>.':'<b>no se guardará</b> (no llega a la misma fecha).')
   +'<br><b>'+l.tiendas.length+'</b> tienda(s) de tu área: '+l.tiendas.map(t=>t.id).join(', ')+'.'
+  +(l.partes?_kpisFaroTextoSeparado(l.partes):'')
   +'<br><span style="color:#16a34a;font-weight:700">Venta con IVA, tickets, AOV y UPT. Marcas Verdes, Selectivo, Club y Oportunidad solo si confirmas abajo que están actualizados. Entradas y conversión: del FollowUp.</span>'
   +(l.faltantes.length?'<br><span style="color:#92400e;font-weight:700">FALTANTE en este fichero: '+esc(l.faltantes.join(', '))+'.</span>':'')
   +l.avisos.map(a=>'<br><span style="color:#92400e">'+esc(a)+'</span>').join('')+'<br>';
@@ -21195,6 +21744,8 @@ function _persistEsc(s){
 function _persistErrorText(e){
  if(!e) return 'Error desconocido.';
  if(typeof e==='string') return e;
+ const f5=typeof f5ErrorTexto==='function'?f5ErrorTexto(e.message):null;
+ if(f5) return f5;
  const partes=[];
  if(e.message) partes.push(e.message);
  if(e.details && e.details!==e.message) partes.push(e.details);
@@ -26157,6 +26708,11 @@ async function confirmUpload(){
 
  const dataDate=dataDateEl?dataDateEl.value:'';
  const periodType=document.getElementById('ufPeriodType')?.value || 'dia';
+ // Un KPIS que no se puede importar dice su motivo, no que falta la fecha.
+ if(kpisFaroDetected&&kpisFaroLectura&&!kpisFaroLectura.ok){
+  if(warn){warn.style.display='block';warn.textContent=_faseSubida('cabecera','El fichero KPIS TIENDAS FARO no se puede importar: '+(kpisFaroLectura.error||'lectura fallida'));}
+  return;
+ }
  if(!dataDate && !mmvHistoryDetected){
   if(warn){
    warn.style.display='block';
@@ -26211,10 +26767,13 @@ async function confirmUpload(){
   // solape con fecha distinta: tampoco (la misma fecha se sustituye). El FollowUp
   // se resuelve en la consolidación (_neutralizeCoveredBlocks).
   const pisa=_kpisFaroSolapes(historicalRowsCache,l);
+  const plan=l.partes?_kpisFaroPlanSeparado(l.partes,historicalRowsCache):null;
+  if(plan) pisa.kpis=plan.chocan;
   if(pisa.seguimiento.length||pisa.kpis.length){
    if(warn){warn.style.display='block';warn.textContent=pisa.seguimiento.length
     ?_avisoCargaDuplicada('SEGUIMIENTO_DIARIO',pisa.seguimiento,'KPIS_TIENDAS_FARO')
-    :_avisoCargaDuplicada('KPIS_TIENDAS_FARO',pisa.kpis,'KPIS_TIENDAS_FARO');}
+    :_avisoCargaDuplicada('KPIS_TIENDAS_FARO',pisa.kpis,'KPIS_TIENDAS_FARO')
+     +(plan?' Este fichero junta días de dos meses y lo ya cargado no coincide con el reparto en '+[...new Set(pisa.kpis.map(r=>r.tienda))].join(', ')+'. Comprueba cuál es el bueno; si es este, quita antes la otra carga en Ficheros.':'');}
    return;
   }
   const semanal=document.getElementById('weeklyStatus')?.value||'pending';
@@ -26227,7 +26786,11 @@ async function confirmUpload(){
   }
   applied={..._kpisFaroAExtraccion(l,semanal==='updated'),weeklyStatus:semanal};
   guardarWeeklyKpisSesion(applied.extracted);
+  const partesGuardadas=[];
   try{
+   if(plan){
+    await _kpisFaroGuardaSeparado(plan,l,name,semanal,comparabilidad,partesGuardadas);
+   }else{
    const fechaKpisTxt=l.dia.inicio===l.dia.fin?l.dia.inicio.split('-').reverse().join('/'):'bloque del '+l.dia.inicio.split('-').reverse().join('/')+' al '+l.dia.fin.split('-').reverse().join('/');
    const diaKpis=_proponerCierresPorTienda(applied.extracted,comparabilidad,fechaKpisTxt);
    await saveDailyHistory(diaKpis,l.dia.inicio,name,semanal,'KPIS_TIENDAS_FARO',l.tipoPeriodo,comparabilidad,null,l.dia.dias);
@@ -26236,13 +26799,14 @@ async function confirmUpload(){
    catch(e){ _faroLog('warn','confirmUpload.kpisFollowup',e); _persistNota('Entradas (hoja followup)',{ok:false,tabla:'datos_diarios_faro',mensaje:_persistErrorText(e)}); }
    if(l.mes.valido) await saveMonthHistory(applied.extracted,l.dia.inicio,name,l.mes.fin,'KPIS_TIENDAS_FARO_MES');
    else _persistNota('Acumulado de mes (hoja «mes»)',{ok:'parcial',tabla:'datos_diarios_faro',mensaje:'La hoja «mes» no llega a la misma fecha que la hoja «dia»: no se ha guardado el acumulado.'});
+   }
    // Objetivo del día siguiente: si falla, los datos del día ya están guardados.
    try{ await odGuardar(l,name); }
    catch(e){ _faroLog('warn','confirmUpload.objetivoDia',e); _persistNota('Objetivo de venta del día',{ok:false,tabla:'objetivos_semanales_faro',mensaje:_persistErrorText(e)}); }
   }catch(e){
    _faroLog('error','confirmUpload.kpisFaro',e,{fecha:l.dia.inicio});
    const sinMigracion=/tipo_periodo_check|dias_incluidos_check/.test(String(e?.message||e));
-   if(warn){warn.style.display='block';warn.textContent=_faseSubida(e?.code?'supabase':'historico','Los datos se han leído, pero el histórico no se ha guardado: '
+   if(warn){warn.style.display='block';warn.textContent=_faseSubida(e?.code?'supabase':'historico',(partesGuardadas.length?'Solo se ha guardado la parte del '+partesGuardadas.join(' y ')+'. Vuelve a subir el mismo fichero para completarlo: no se duplica. Motivo: ':'Los datos se han leído, pero el histórico no se ha guardado: ')
     +(sinMigracion?'Supabase todavía no admite bloques de varios días. Falta ejecutar docs/2026_09_28_PROPUESTA_bloques_N_dias.sql.':_persistErrorText(e)));}
    renderPersistPanel('persistPanel');
    return;
@@ -27296,7 +27860,7 @@ async function cerrarPlanTienda(tienda,opc){
   const fam=String(r.familia??'').padStart(2,'0');
   if(r.tienda===tienda&&r.semana===bSem.start&&realesFamilia[fam]===undefined&&_planNum(r.euros_real)!==null) realesFamilia[fam]=_planNum(r.euros_real);
  }
- const objetivosCierre=psCierreObjetivos(tienda,bSem.start,semanaReal,realesFamilia);
+ const objetivosCierre=f5Anota(psCierreObjetivos(tienda,bSem.start,semanaReal,realesFamilia),await f5HistorialDe(tienda,bSem.start),tienda,bSem.start);
  // A17: si el objetivo de venta se fijó desde el mes, cierre por días contra lo comunicado.
  const a17Des=(typeof a17Desglose==='function')?a17Desglose(psVentaDe(tienda,bSem.start)):null;
  const a17Dias=a17Des?a17CierreDias(a17Des,a17VentasDias(_trendDiasTienda(tienda,historicalRowsCache||[]),bSem.start,bSem.end)):null;
@@ -27864,7 +28428,7 @@ async function renderPlanSemanal(){
    +'<textarea id="planMensaje_'+s.id+'" style="width:100%;min-height:150px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:10px;font-size:12px;color:var(--ink);font-family:inherit;line-height:1.6">'+_persistEsc(vig.texto)+'</textarea>'
    +vig.aviso
    +(cierre?'<div style="margin-top:8px;padding:9px 12px;background:var(--blue-bg);border-left:3px solid var(--blue);border-radius:0 8px 8px 0;font-size:11px;color:#1e40af"><b>Cierre S'+_isoWeek(semEval)+'</b>'
-     +((cierre.objetivos||[]).length?(cierre.objetivos||[]).map(c=>'<div>'+_persistEsc(psTextoCierre(c))+'</div>').join(''):'<div>'+_persistEsc(cierre.lectura||'')+'</div>')
+     +((cierre.objetivos||[]).length?(cierre.objetivos||[]).map(c=>'<div>'+_persistEsc(psTextoCierre(c)+f5NotaCierre(c))+'</div>').join(''):'<div>'+_persistEsc(cierre.lectura||'')+'</div>')
      +(Array.isArray(cierre.dias_venta)&&cierre.dias_venta.length&&typeof a17LineasCierreDias==='function'
       ?'<div style="margin-top:6px;font-weight:700">Venta por días frente al objetivo de cada día</div>'+a17LineasCierreDias(cierre.dias_venta).map(l=>'<div>'+_persistEsc(l)+'</div>').join(''):'')
      +'</div>'
@@ -28067,16 +28631,65 @@ async function quitarSoloArchivo(idx){
  }
 }
 
+// 12/12/2026 · Antes de quitar una carga: ¿sus filas sustituyeron a las de otra carga del mismo
+// usuario, día y tipo? Al sustituir una fila, la base conserva su created_at: si la fila nació
+// antes de que se anotara este archivo, antes hubo otra. Pura.
+//   filas: las que se borrarían · filasDia: todas las de ese día y fuente · registros: archivos_faro
+//   usos: [{archivo_nombre,fecha,fuente}] de los archivos anotados, para saber de qué tipo son
+// Devuelve {otra: nombre o '' si no se sabe cuál, o null si no hay riesgo, sinAnotar}.
+const QUITAR_CARGA_MARGEN_MS=2*60*1000;
+function _quitarCargaRiesgo(d){
+ const base=n=>{ const s=String(n||''); return s.endsWith(KPIS_SEPARADO_MARCA)?s.slice(0,-KPIS_SEPARADO_MARCA.length):s; };
+ const tipo=x=>/^KPIS/.test(x)?'KPIS':(/^SEGUIMIENTO/.test(x)?'SEGUIMIENTO':x);
+ const ms=x=>new Date(x||NaN).getTime();
+ const propio=base(d.nombre), mio=tipo(d.fuente);
+ const vecina=(d.filasDia||[]).find(r=>base(r.archivo_nombre)!==propio);
+ if(vecina) return {otra:vecina.archivo_nombre||'',sinAnotar:false};
+ const nacidas=(d.filas||[]).map(r=>ms(r.created_at));
+ if(!nacidas.length||nacidas.some(x=>!Number.isFinite(x))) throw new Error('no se sabe cuándo se guardaron las filas');
+ const primera=Math.min(...nacidas), ultima=Math.max(...nacidas);
+ // Solo archivos que pueden traer datos de ese día y de este tipo.
+ const regs=(d.registros||[]).filter(r=>{
+  const n=String(r.filename||'');
+  if(!n||_esRegistroCierreMes({name:n})||['pro','cam','obj','hor'].includes(r.tipo_archivo)) return false;
+  if(r.fecha_inicio&&!(r.fecha_inicio<=d.fecha&&d.fecha<=(r.fecha_fin||r.fecha_inicio))) return false;
+  const usos=(d.usos||[]).filter(u=>base(u.archivo_nombre)===n);
+  // Sin fecha anotada y con filas en otros días, no se sabe de qué día es: no cuenta.
+  if(!r.fecha_inicio&&usos.some(u=>u.fecha!==d.fecha)) return false;
+  if(usos.length) return usos.some(u=>tipo(u.fuente)===mio);
+  if(mio==='KPIS') return !/\.csv$/i.test(n);
+  return mio!=='FOLLOWUP_CSV'||!/kpi/i.test(n);
+ }).map(r=>({n:String(r.filename),t:ms(r.created_at)})).sort((a,b)=>a.t-b.t);
+ const mias=regs.filter(r=>r.n===propio), mia=mias[mias.length-1]||null;
+ // Otra anotación posterior al nacimiento de las filas: las dos cargas pasaron por ellas.
+ const otra=regs.find(r=>r!==mia&&r.t>=primera-QUITAR_CARGA_MARGEN_MS);
+ if(otra) return {otra:otra.n,sinAnotar:false};
+ if(d.fuente!=='MANUAL'&&ultima-primera>QUITAR_CARGA_MARGEN_MS) return {otra:'',sinAnotar:false};
+ if(mia&&mia.t-primera>QUITAR_CARGA_MARGEN_MS) return {otra:'',sinAnotar:false};
+ return {otra:null,sinAnotar:!mia&&d.fuente!=='MANUAL'};
+}
+// Copia en Excel de las filas exactas que se van a borrar. Si falla, lanza error y no se borra nada.
+function _quitarCargaCopia(filas,nombre,fecha,fuente){
+ if(typeof XLSX==='undefined') throw new Error('la librería de Excel no está cargada');
+ const wb=XLSX.utils.book_new();
+ const datos=filas.map(r=>{ const o={}; for(const [k,v] of Object.entries(r)) o[k]=(v!==null&&typeof v==='object')?JSON.stringify(v):v; return o; });
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(datos),'Datos');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([{'Archivo':nombre,'Fecha del dato':fecha,'Fuente':fuente,'Filas':filas.length,'Copia hecha el':new Date().toLocaleString('es-ES')}]),'Carga');
+ const fichero='FARO_copia_carga_'+fecha+'_'+fuente+'_'+Date.now()+'.xlsx';
+ XLSX.writeFile(wb,fichero);
+ return fichero;
+}
+
 async function quitarCargaConDatos(nombre,fecha,fuente){
  if(!currentUserId||!sb){ alert('No hay una sesión activa.'); return; }
  if(!nombre||!fecha||!fuente){ alert('Faltan el nombre, la fecha o la fuente de la carga. No se ha borrado nada.'); return; }
- let filas=[];
+ let filas=[], filasDia=[];
  try{
-  const {data,error}=await sb.from('datos_diarios_faro')
-   .select('id,tienda,fecha,fuente,tipo_periodo')
-   .eq('user_id',currentUserId).eq('archivo_nombre',nombre).eq('fecha',fecha).eq('fuente',fuente);
+  const {data,error}=await sb.from('datos_diarios_faro').select('*')
+   .eq('user_id',currentUserId).eq('fecha',fecha).eq('fuente',fuente);
   if(error) throw error;
-  filas=data||[];
+  filasDia=data||[];
+  filas=filasDia.filter(r=>r.archivo_nombre===nombre);
  }catch(e){
   _faroLog('error','quitarCargaConDatos.contar',e,{archivo:nombre});
   alert(_faseSubida('supabase','No se han podido contar las filas de esta carga: '+_persistErrorText(e)+'. No se ha borrado nada.'));
@@ -28086,6 +28699,36 @@ async function quitarCargaConDatos(nombre,fecha,fuente){
  const n=filas.length;
  const tiendas=[...new Set(filas.map(r=>r.tienda))].sort();
  const fechaTxt=new Date(fecha+'T12:00:00').toLocaleDateString('es-ES');
+ let riesgo=null;
+ try{
+  const {data:registros,error:e1}=await sb.from('archivos_faro').select('filename,tipo_archivo,fecha_inicio,fecha_fin,created_at').eq('user_id',currentUserId);
+  if(e1) throw e1;
+  const nombres=[...new Set((registros||[]).map(r=>r.filename).filter(x=>x&&!_esRegistroCierreMes({name:x})))];
+  let usos=[];
+  if(nombres.length){
+   const {data,error:e2}=await sb.from('datos_diarios_faro').select('archivo_nombre,fecha,fuente').eq('user_id',currentUserId).eq('fecha',fecha);
+   if(e2) throw e2;
+   usos=data||[];
+   // Y si esos archivos tienen filas otros días: un nombre que se repite cada día no dice de qué día es.
+   for(const x of nombres.filter(x=>registros.some(r=>r.filename===x&&!r.fecha_inicio)||!usos.some(u=>u.archivo_nombre===x||u.archivo_nombre===x+KPIS_SEPARADO_MARCA))){
+    const {data:d3,error:e3}=await sb.from('datos_diarios_faro').select('archivo_nombre,fecha,fuente').eq('user_id',currentUserId).eq('archivo_nombre',x).neq('fecha',fecha).limit(5);
+    if(e3) throw e3;
+    usos.push(...(d3||[]));
+   }
+  }
+  riesgo=_quitarCargaRiesgo({nombre,fecha,fuente,filas,filasDia,registros:registros||[],usos});
+ }catch(e){
+  _faroLog('error','quitarCargaConDatos.riesgo',e,{archivo:nombre});
+  alert('No se ha podido comprobar si hay otra carga del mismo día: '+_persistErrorText(e)+'. No se ha borrado nada. Inténtalo de nuevo más tarde.');
+  return;
+ }
+ if(riesgo.otra!==null){
+  const cual=riesgo.otra&&riesgo.otra!==nombre?'«'+riesgo.otra+'»':(riesgo.otra?'otra subida de «'+nombre+'»':'otra carga anterior');
+  alert('NO SE HA BORRADO NADA\n\nEl '+fechaTxt+' tiene también '+cual+', del mismo tipo. Si quitas esta carga, puedes perder los datos de las dos.\n\n'
+   +'Para corregir los datos, vuelve a subir el fichero bueno de ese día: sustituye estas filas sin borrar nada.');
+  _estadoFicheros('No se ha quitado «'+nombre+'» ('+fechaTxt+'): comparte día y tipo con '+cual+'. Para corregir, vuelve a subir el fichero bueno.','aviso');
+  return;
+ }
  const resumen='QUITAR CARGA Y DATOS IMPORTADOS\n\n'
   +'Archivo: '+nombre+'\n'
   +'Fecha del resultado: '+fechaTxt+'\n'
@@ -28093,21 +28736,27 @@ async function quitarCargaConDatos(nombre,fecha,fuente){
   +'Filas del histórico que se borrarán: '+n+'\n'
   +'Tiendas: '+tiendas.join(', ')+'\n\n'
   +'Solo se borran estas filas. No se tocan otras fechas, otras fuentes ni otros archivos.\n'
-  +'Ojo: si después de este archivo se subió otro parcial del mismo día y la misma fuente, esas filas guardan también sus valores y se borran enteras.\n'
-  +'No se puede deshacer.';
+  +(riesgo.sinAnotar?'Ojo: este archivo ya no está en el registro de archivos y FARO no puede comprobar si sustituyó a otra carga anterior.\n':'')
+  +'Antes de borrar se descarga un Excel con estas filas. FARO no puede deshacer el borrado.';
  if(!confirm(resumen)) return;
  const paso2=prompt('Paso 2 de 3. Escribe el nombre exacto del archivo:\n\n'+nombre);
  if(paso2===null) return;
  if(paso2.trim()!==nombre){ alert('El nombre no coincide. No se ha borrado nada.'); return; }
+ let copia;
+ try{ copia=_quitarCargaCopia(filas,nombre,fecha,fuente); }
+ catch(e){
+  _faroLog('error','quitarCargaConDatos.copia',e,{archivo:nombre});
+  alert('No se ha podido preparar la copia: '+(e.message||e)+'. No se ha borrado nada.');
+  return;
+ }
  const clave='BORRAR '+n;
- const paso3=prompt('Paso 3 de 3. Escribe exactamente:\n\n'+clave);
- if(paso3===null) return;
- if(paso3.trim()!==clave){ alert('El texto no coincide. No se ha borrado nada.'); return; }
+ const paso3=prompt('Paso 3 de 3. Se ha descargado '+copia+'. Comprueba que está en Descargas.\n\nPara borrar, escribe exactamente:\n\n'+clave);
+ if(paso3===null||paso3.trim()!==clave){ if(paso3!==null) alert('El texto no coincide. No se ha borrado nada.'); _estadoFicheros('Copia descargada ('+copia+'). No se ha borrado nada.','aviso'); return; }
 
  try{
   const ids=filas.map(r=>r.id);
   const {data,error}=await sb.from('datos_diarios_faro').delete()
-   .in('id',ids).eq('user_id',currentUserId).select('id');
+   .in('id',ids).eq('user_id',currentUserId).eq('archivo_nombre',nombre).select('id');
   if(error) throw error;
   const borradas=(data||[]).length;
   // El registro del archivo solo se retira si ya no le queda ninguna otra carga.
@@ -28122,7 +28771,7 @@ async function quitarCargaConDatos(nombre,fecha,fuente){
    }
   }
   await _refreshAfterFileMutation(null);
-  if(borradas===n) _estadoFicheros('Carga retirada: '+nombre+' · '+fechaTxt+' · '+fuente+' · '+borradas+' fila(s) borradas'+(registrosQuitados?' · registro del archivo retirado':'')+'.','ok');
+  if(borradas===n) _estadoFicheros('Carga retirada: '+nombre+' · '+fechaTxt+' · '+fuente+' · '+borradas+' fila(s) borradas'+(registrosQuitados?' · registro del archivo retirado':'')+' · copia: '+copia+'.','ok');
   else if(!borradas) _estadoFicheros('Supabase no ha borrado ninguna fila de "'+nombre+'". Puede que tu usuario no tenga permiso de administrador. No se ha tocado nada.','aviso');
   else _estadoFicheros('Atención: se esperaban '+n+' filas y Supabase ha borrado '+borradas+'. Revisa la carga "'+nombre+'".','aviso');
  }catch(e){
