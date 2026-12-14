@@ -563,6 +563,18 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .ma-bar-t{font-size:12.5px;color:var(--ink-mid);margin-top:8px;line-height:1.5}
 .ma-pos{color:var(--green)}.ma-neg{color:var(--red)}
 .ma-suave{color:var(--ink-faint)}
+.inc-p{background:var(--bg-card);border:1px solid var(--rule);border-radius:12px;padding:14px 18px;margin-bottom:12px}
+.inc-p h3{font-size:16px;font-weight:700;margin:0 0 4px;color:var(--ink)}
+.inc-p summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-mid);padding:12px 0 4px}
+.inc-f{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+.inc-f .inc-t{font-size:15px;font-weight:800;color:var(--ink)}
+.inc-f .inc-q{font-size:14px;color:var(--ink);line-height:1.4;overflow-wrap:anywhere}
+.inc-f .inc-m{font-size:12px;color:var(--ink-soft);margin-top:2px}
+.inc-f .inc-m b{color:var(--ink-mid)}
+.inc-f .inc-m b.alto{color:var(--red)}
+.inc-f .inc-b{display:flex;gap:6px}
+.inc-f .inc-b .btn{font-size:12px;padding:7px 12px;min-height:34px}
+@media(max-width:640px){.inc-f{grid-template-columns:44px minmax(0,1fr)}.inc-f .inc-b{grid-column:2}}
 .ma-tiles{display:grid;grid-template-columns:1fr 1fr;margin-top:14px;border-top:1px solid var(--rule)}
 .ma-t{padding:12px 12px 10px 0;min-width:0}
 .ma-t:nth-child(even){padding-left:14px;border-left:1px solid var(--rule)}
@@ -976,6 +988,8 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
    <!-- ANÁLISIS VISUAL (05/12/2026): subpestaña de gráficos; el resumen de siempre queda en #areaResumen sin cambios. -->
    <div class="av-barra no-print"><button class="wpill active" id="areaVistaResumen" onclick="avAreaVista('resumen')">Resumen</button><button class="wpill" id="areaVistaVisual" onclick="avAreaVista('visual')">Análisis visual</button></div>
    <div id="areaResumen">
+   <!-- INCIDENCIAS ABIERTAS (13/12/2026): lo primero de Mi Área. Lo pinta incPortadaRender(). -->
+   <section id="incPortada" class="inc-p" aria-label="Incidencias abiertas" style="display:none"></section>
    <div id="realDataStatus" style="display:none;margin-bottom:12px;padding:10px 14px;background:#dbeafe;border-left:4px solid #2563eb;border-radius:0 8px 8px 0;font-size:12px;color:#1e40af;font-weight:600"></div>
    <!-- Qué hay cargado y qué falta, en una lectura. Lo pinta renderEstadoDatos. -->
    <div id="estadoDatos" style="margin-bottom:12px"></div>
@@ -3512,6 +3526,7 @@ function _maSgCompactar(el){
 
 function renderSG(){
  renderEstadoDatos();
+ if(typeof incPortadaRender==='function') incPortadaRender();
  if(typeof _maPbarSitio==='function') _maPbarSitio(!!document.getElementById('tab-area')?.classList.contains('active'));
  if(typeof renderCierreMesArea==='function') renderCierreMesArea();
  const el=document.getElementById('SG');
@@ -19968,6 +19983,36 @@ function incLineaTarjeta(id){
 function incBotonTarjeta(id){
  return (incDisponible&&_incPuedeEscribir(id))?'<button class="btn btn-g" style="flex:1 1 100%;font-size:12px;padding:7px 10px" onclick="event.stopPropagation();incAbrir(\''+id+'\')">+ Incidencia</button>':'';
 }
+// Mi Área, arriba del todo (13/12/2026): las abiertas de las tiendas que se miran.
+// Pura. Primero las de impacto alto; a igual impacto, la más antigua.
+function _incPortadaLista(lista,ids){
+ const peso={alto:0,medio:1,bajo:2};
+ return (lista||[]).filter(x=>_incAbierta(x)&&ids.includes(x.tienda))
+  .sort((a,b)=>((peso[a.impacto]??3)-(peso[b.impacto]??3))||String(a.fecha_inicio).localeCompare(String(b.fecha_inicio))||String(a.tienda).localeCompare(String(b.tienda)));
+}
+// Las de personal no enseñan su texto aquí (como en los Rapports): esta pantalla se
+// comparte en reuniones. El texto se lee en la ficha de la tienda.
+function _incPortadaFila(x,hoy,puede){
+ const personal=x.tipo==='personal_cobertura', imp=_incEtiqueta(INC_IMPACTOS,x.impacto||'sin_determinar').toLowerCase();
+ return '<div class="inc-f"><div class="inc-t">'+psEsc(x.tienda)+'</div><div>'
+  +'<div class="inc-q">'+(personal?'Personal y cobertura <span class="ma-suave">(el detalle, en la ficha)</span>':psEsc(x.descripcion))+'</div>'
+  +'<div class="inc-m">'+(personal?'':psEsc(_incEtiqueta(INC_TIPOS,x.tipo))+' · ')+'<b'+(x.impacto==='alto'?' class="alto"':'')+'>Impacto '+psEsc(imp)+'</b> · '+_incDiasTxt(_incDias(x,hoy))+(x.estado==='seguimiento'?' · en seguimiento':'')+'</div>'
+  +(!personal&&x.accion?'<div class="inc-m"><b>Acción:</b> '+psEsc(x.accion)+'</div>':'')+'</div>'
+  +'<div class="inc-b no-print"><button class="btn btn-g" onclick="openModal(\''+psEsc(x.tienda)+'\')">Ver ficha</button>'
+  +(puede?'<button class="btn btn-g" onclick="incAbrir(\''+psEsc(x.tienda)+'\',\''+psEsc(x.id)+'\',\'resuelta\')">Resolver</button>':'')+'</div></div>';
+}
+const INC_PORTADA_MAX=6;
+function incPortadaRender(){
+ const el=document.getElementById('incPortada'); if(!el) return;
+ const l=incDisponible?_incPortadaLista(incidencias,_tiendasVista().map(s=>s.id)):[];
+ if(!l.length){ el.style.display='none'; el.innerHTML=''; return; }
+ const hoy=_dateISO(new Date()), abierto=!!el.querySelector('details')?.open, fila=x=>_incPortadaFila(x,hoy,_incPuedeEscribir(x.tienda));
+ const tiendas=new Set(l.map(x=>x.tienda)).size, resto=l.slice(INC_PORTADA_MAX);
+ el.innerHTML='<h3>'+l.length+(l.length>1?' incidencias abiertas':' incidencia abierta')+' <span class="ma-suave" style="font-size:13px;font-weight:400">en '+tiendas+(tiendas>1?' tiendas':' tienda')+'</span></h3>'
+  +l.slice(0,INC_PORTADA_MAX).map(fila).join('')
+  +(resto.length?'<details'+(abierto?' open':'')+'><summary>Ver '+(resto.length>1?'las otras '+resto.length:'la otra')+'</summary>'+resto.map(fila).join('')+'</details>':'');
+ el.style.display='';
+}
 // Ficha de la tienda: abiertas a la vista; resueltas y anuladas, plegadas.
 function renderModalIncidencias(){
  const el=document.getElementById('modalIncidencias'), s=modalStore;
@@ -28143,6 +28188,9 @@ function _cierreSemanaPasos(e){
  const bloqueo=[!sc.completa&&'la S'+_isoWeek(e.semEval)+' no está completa',mvPend&&'faltan Marcas Verdes, Selectivo y Club de la semana',!p2.ok&&'faltan resultados',!p3.ok&&'faltan objetivos de Selectivo'].filter(Boolean);
  // Solo falta Marcas Verdes: se puede cerrar a propósito, y el mensaje dirá que el dato llegará.
  const soloFaltaMv=mvPend&&bloqueo.length===1;
+ // 14/12/2026 (coordinación): solo faltan Colorido y Tratamiento (resultados u objetivos). Se puede cerrar a
+ // propósito: el mensaje lleva la venta, Marcas Verdes y Club, y dice que esas familias están pendientes.
+ const soloFaltaSel=!!sc.completa&&!mvPend&&(!p2.ok||!p3.ok);
  // Un cierre guardado antes de cargar los objetivos de la semana nueva no los lleva: hay que regenerarlo.
  const conObjSig=t=>(e.objetivos||[]).some(o=>o.tienda===t&&o.semana_inicio===e.semPlan);
  const sinObjEnMensaje=tiendas.filter(t=>cierres[t]&&cierres[t].cerrada&&conObjSig(t)&&!/Objetivos de la semana /.test(cierres[t].mensaje||''));
@@ -28155,7 +28203,7 @@ function _cierreSemanaPasos(e){
  const sinEnviar=tiendas.filter(t=>!enviadas[t]);
  const p6={clave:'enviar',titulo:'Enviar a las tiendas',ok:!sinEnviar.length,
   texto:(tiendas.length-sinEnviar.length)+'/'+tiendas.length+' enviadas'+(sinEnviar.length?' · faltan '+lista(sinEnviar):'')+'.'};
- return {pasos:[p1,p2,p3,p4,p5,p6],puedeCerrar:!bloqueo.length&&porCerrar.length>0,soloFaltaMv:soloFaltaMv&&porCerrar.length>0,bloqueo,porCerrar,sinObjEnMensaje,
+ return {pasos:[p1,p2,p3,p4,p5,p6],puedeCerrar:!bloqueo.length&&porCerrar.length>0,soloFaltaMv:soloFaltaMv&&porCerrar.length>0,soloFaltaSel:soloFaltaSel&&porCerrar.length>0,bloqueo,porCerrar,sinObjEnMensaje,
   tiendas:tiendas.map(t=>({id:t,cerrada:!!(cierres[t]&&cierres[t].cerrada),enviada:!!enviadas[t],regenerar:sinObjEnMensaje.includes(t)}))};
 }
 
@@ -28215,6 +28263,7 @@ function renderCierreSemana(){
   foco:btn('Importar FOCO',"document.getElementById('gsFocoInput').click()"),
   cerrar:(r.porCerrar.length?btn('Cerrar '+(r.porCerrar.length===1?'la tienda que falta':'las '+r.porCerrar.length+' tiendas que faltan'),'cierreSemanaCerrarTodas()',true,!r.puedeCerrar):'')
    +(r.soloFaltaMv?' '+btn('Cerrar sin Marcas Verdes','cierreSemanaCerrarTodas(true)'):'')
+   +(r.soloFaltaSel?' '+btn('Cerrar sin Colorido y Tratamiento','cierreSemanaCerrarTodas(false,true)'):'')
    +(r.sinObjEnMensaje.length?' '+btn('Regenerar '+(r.sinObjEnMensaje.length===1?'el mensaje':'los '+r.sinObjEnMensaje.length+' mensajes'),'cierreSemanaRegenerarTodos()'):''),
   enviar:''};
  const hechos=r.pasos.filter(p=>p.ok).length;
@@ -28249,12 +28298,13 @@ function renderCierreSemana(){
   +'</div>';
 }
 
-async function cierreSemanaCerrarTodas(sinMvPedido){
+async function cierreSemanaCerrarTodas(sinMvPedido,sinSelPedido){
  const r=_cierreSemanaPasos(_cierreSemanaDatos());
  const sinMv=sinMvPedido===true&&r.soloFaltaMv;
- if(!r.puedeCerrar&&!sinMv){ _estadoPlan('Todavía no se puede cerrar: '+r.bloqueo.join(', ')+'.','aviso'); return; }
+ const sinSel=sinSelPedido===true&&r.soloFaltaSel;
+ if(!r.puedeCerrar&&!sinMv&&!sinSel){ _estadoPlan('Todavía no se puede cerrar: '+r.bloqueo.join(', ')+'.','aviso'); return; }
  const semE='S'+_isoWeek(_planRestaDias(planSemanaInicio,7));
- if(typeof confirm==='function'&&!confirm('Se cierra la '+semE+' en '+r.porCerrar.join(', ')+'.\n\nCada tienda guarda su mensaje con el resultado y los objetivos de la semana nueva.'+(sinMv?'\n\nSIN Marcas Verdes, Selectivo y Club: el mensaje dirá que el dato llegará, sin cifras viejas.':'')+'\n\n¿Seguir?')) return;
+ if(typeof confirm==='function'&&!confirm('Se cierra la '+semE+' en '+r.porCerrar.join(', ')+'.\n\nCada tienda guarda su mensaje con el resultado y los objetivos de la semana nueva.'+(sinMv?'\n\nSIN Marcas Verdes, Selectivo y Club: el mensaje dirá que el dato llegará, sin cifras viejas.':'')+(sinSel?'\n\nSIN cerrar Colorido y Tratamiento: el mensaje lleva la venta, Marcas Verdes y Club, y lo que falte de esas dos familias sale como pendiente o no sale.':'')+'\n\n¿Seguir?')) return;
  let n=0;
  for(const t of r.porCerrar){ if(await cerrarPlanTienda(t,{sinPreguntar:true,sinPintar:true,sinMv})!==false) n++; }
  await renderPlanSemanal();
