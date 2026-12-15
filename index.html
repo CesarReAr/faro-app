@@ -12311,7 +12311,7 @@ async function modalCorreoPreparar(copiar){
   +'<span style="font-weight:400;color:var(--ink-faint)"> · salen en el correo, WhatsApp y PDF; no se guardan</span>'
   +'<textarea id="modalCorreoObs" rows="2" maxlength="600" oninput="modalCorreoObsCambia(this.value)" style="display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;font:inherit;font-weight:400;resize:vertical;background:var(--bg-card);color:var(--ink)">'+gsEsc(modalCorreoObs)+'</textarea></label>'
   +'<div id="modalCorreoTexto" style="background:#fff;border:1px solid var(--rule);border-radius:8px;padding:12px;max-height:420px;overflow:auto">'+html+'</div>';
- if(copiar===true) await modalCorreoCopiar();
+ if(copiar===true) await modalCorreoCopiar(true);
 }
 // Desde la tarjeta: abre la ficha con el correo ya preparado y a la vista.
 // FOCO que envió la tienda para la semana de la ficha (30/11/2026). Solo en la vista
@@ -12395,7 +12395,10 @@ function _correoCopiaEvento(html,texto){
 function _correoSeleccionar(el){
  const r=document.createRange(); r.selectNodeContents(el); const s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
 }
-async function modalCorreoCopiar(){
+// auto (15/12/2026): la copia automática al abrir desde la tarjeta llega tarde (el rapport tarda en
+// leerse y Chrome ya no deja copiar sin otro clic). Si falla, no se selecciona todo el rapport: se pide
+// pulsar «Copiar para correo», que sí copia con formato.
+async function modalCorreoCopiar(auto){
  const el=document.getElementById('modalCorreoTexto'), aviso=document.getElementById('modalCorreoAviso');
  if(!el) return false;
  const di=(t,ok)=>{ if(aviso){ aviso.textContent=t; aviso.style.color=ok?'var(--green)':'var(--amber)'; } };
@@ -12407,6 +12410,7 @@ async function modalCorreoCopiar(){
    di('Copiado con formato (colores, negritas y tablas): pégalo en el correo.',true); return true;
   }catch(e){ _faroLog('warn','modalCorreoCopiar · clipboard.write',e); }
  }
+ if(auto===true){ di('Rapport preparado. Pulsa «Copiar para correo» para copiarlo con formato.',true); return false; }
  _correoSeleccionar(el);
  di('No se ha podido copiar con formato. Está seleccionado: pulsa Ctrl+C o el botón «Copiar para correo».',false);
  return false;
@@ -27545,8 +27549,9 @@ function _planMensajeEstado(tienda,fila,ctx){
  const enviada=fila.estado==='ENVIADO'||fila.estado==='CERRADO';
  const caja=(color,fondo,html)=>'<div id="planMsgAviso_'+tienda+'" style="margin-top:6px;padding:9px 12px;background:'+fondo+';border-left:3px solid '+color+';border-radius:0 8px 8px 0;font-size:11px;color:#1e293b">'+html+'</div>';
  let aviso='<div id="planMsgAviso_'+tienda+'"></div>';
- if(v.estado==='sin_cierre') aviso=caja('var(--amber)','var(--amber-bg)','<b>Todavía no hay mensaje.</b> Cierra la S'+_isoWeek(_planRestaDias(planSemanaInicio,7))+' (recuadro de arriba) para prepararlo. Hasta entonces no se puede copiar ni marcar como enviado.');
- else if(v.estado==='desactualizado'&&enviada) aviso=caja('var(--red)','var(--red-bg)','<b>Lo que se marcó como enviado no coincide con los datos de ahora.</b> Comprueba qué recibió la tienda. «Regenerar mensaje» enseña el correcto.');
+ if(v.estado==='sin_cierre'&&enviada&&_planNormMsg(fila.mensaje_semanal)) aviso=caja('var(--amber)','var(--amber-bg)','<b>Este es el mensaje que se envió.</b> Se puede copiar tal cual.');
+ else if(v.estado==='sin_cierre') aviso=caja('var(--amber)','var(--amber-bg)','<b>Todavía no hay mensaje.</b> Cierra la S'+_isoWeek(_planRestaDias(planSemanaInicio,7))+' (recuadro de arriba) para prepararlo. Hasta entonces no se puede copiar ni marcar como enviado.');
+ else if(v.estado==='desactualizado'&&enviada) aviso=caja('var(--amber)','var(--amber-bg)','<b>Este es el mensaje que se envió.</b> Después han cambiado los datos: se puede copiar tal cual, y «Regenerar mensaje» enseña cómo saldría ahora.');
  else if(v.estado==='desactualizado') aviso=caja('var(--red)','var(--red-bg)','<b>Mensaje desactualizado:</b> después de prepararlo han cambiado los objetivos, los resultados, el cierre o el FOCO. No se puede copiar ni marcar como enviado hasta que pulses «Regenerar mensaje» o, si lo has retocado a mano y está bien, «Mantener mi texto».'
   +'<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-p" style="font-size:11px;padding:6px 10px" onclick="regenerarMensajeTienda(\''+tienda+'\')">Regenerar mensaje</button>'
   +'<button class="btn btn-g" style="font-size:11px;padding:6px 10px" onclick="planMantenerTexto(\''+tienda+'\')">Mantener mi texto</button></div>');
@@ -28029,12 +28034,47 @@ function _planLecturaCierre(tienda,objetivo,real,cumplimiento,familias){
   +(cerca?'Conviene mantener el foco una semana más y revisar unidades.':'Conviene revisar la acción, no solo el objetivo.')+cola;
 }
 
-function copiarMensajePlan(id){
+// 15/12/2026 (coordinación): un mensaje ya enviado se copia siempre tal como se envió, aunque los
+// datos hayan cambiado después. El control de «desactualizado» es para los que aún no se han enviado.
+function _planEnviada(tienda){
+ const f=(typeof planCache!=='undefined'&&planCache.get)?planCache.get(tienda):null;
+ return !!f&&(f.estado==='ENVIADO'||f.estado==='CERRADO');
+}
+// Pura. El mensaje en HTML para pegarlo en un correo: títulos de bloque en negrita, lo conseguido en
+// verde y lo pendiente en ámbar (nunca rojo: el tono es constructivo). Sin emojis.
+function _planMensajeHtml(texto){
+ const E=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const verde=s=>'<b style="color:#15803d">'+s+'</b>', ambar=s=>'<span style="color:#b45309">'+s+'</span>';
+ const linea=l=>{
+  let h=E(l);
+  if(!l.trim()) return '';
+  if(/^(Cierre de la semana|FOCO DE LA SEMANA)/.test(l)||(/:$/.test(l.trim())&&!/^\s*·/.test(l))) h='<b>'+h+'</b>';
+  if(/^¡Objetivos? conseguidos?!/.test(l)) h=verde(h);
+  h=h.replace(/· CONSEGUIDO/g,'· '+verde('CONSEGUIDO')).replace(/\(pendiente de cargar\)/g,ambar('(pendiente de cargar)'))
+   .replace(/NO ENVIADO/g,'<b style="color:#b45309">NO ENVIADO</b>').replace(/ · casi/g,' · '+ambar('casi'));
+  return h;
+ };
+ return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1e293b">'
+  +String(texto||'').replace(/\r\n/g,'\n').split('\n').map(linea).join('<br>')+'</div>';
+}
+function copiarMensajeCorreo(tienda){ return copiarMensajePlan('planMensaje_'+tienda,true); }
+function copiarMensajePlan(id,correo){
  const el=document.getElementById(id);
  if(!el) return;
+ let texto=el.value;
  if(/^planMensaje_/.test(id)){
-  const v=_planMensajeVigente(id.slice('planMensaje_'.length));
-  if(v.estado!=='ok'){ _estadoPlan(v.motivo+' No se ha copiado.','aviso'); return; }
+  const tienda=id.slice('planMensaje_'.length);
+  if(_planEnviada(tienda)){ const f=planCache.get(tienda); if(f&&f.mensaje_semanal) texto=f.mensaje_semanal; }
+  else{
+   const v=_planMensajeVigente(tienda);
+   if(v.estado!=='ok'){ _estadoPlan(v.motivo+' No se ha copiado.','aviso'); return; }
+  }
+ }
+ if(correo){
+  const fallo=()=>{ _estadoPlan('Este navegador no deja copiar con formato. Usa «Copiar mensaje» y da el formato en el correo.','aviso'); };
+  if(!navigator.clipboard||!navigator.clipboard.write||typeof ClipboardItem==='undefined'){ fallo(); return; }
+  const item=new ClipboardItem({'text/html':new Blob([_planMensajeHtml(texto)],{type:'text/html'}),'text/plain':new Blob([texto],{type:'text/plain'})});
+  return navigator.clipboard.write([item]).then(()=>_estadoPlan('Mensaje copiado con formato: pégalo en el correo.','ok')).catch(fallo);
  }
  // Si el navegador no deja copiar, se dice: un "copiado" falso deja en el
  // portapapeles el mensaje anterior (13/10/2026, cierre de S42 en vez de S41).
@@ -28044,7 +28084,7 @@ function copiarMensajePlan(id){
   _estadoPlan(ok?'Mensaje copiado.':'No se ha podido copiar. El texto queda seleccionado: pulsa Ctrl+C.',ok?'ok':'aviso');
  };
  if(!navigator.clipboard||!navigator.clipboard.writeText){ aMano(); return; }
- navigator.clipboard.writeText(el.value).then(()=>{_estadoPlan('Mensaje copiado.','ok');}).catch(aMano);
+ navigator.clipboard.writeText(texto).then(()=>{_estadoPlan('Mensaje copiado.','ok');}).catch(aMano);
 }
 
 function regenerarMensajeArea(){
@@ -28283,7 +28323,7 @@ function renderCierreSemana(){
    +'<span class="'+(t.enviada?'badge pos':'badge')+'">'+(t.enviada?'Enviada':'Sin enviar')+'</span>'
    +'<span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">'
    +(t.regenerar?btn('Regenerar',"cierreSemanaRegenerar('"+t.id+"')"):'')
-   +(t.cerrada?btn('Copiar mensaje',"copiarMensajePlan('planMensaje_"+t.id+"')"):'')
+   +(t.cerrada?btn('Copiar mensaje',"copiarMensajePlan('planMensaje_"+t.id+"')")+btn('Copiar para correo',"copiarMensajeCorreo('"+t.id+"')"):'')
    +(t.cerrada&&!t.enviada?btn('Marcar como enviado',"marcarPlanEnviado('"+t.id+"')"):'')
    +btn('Ver',"document.getElementById('planCard_"+t.id+"')?.scrollIntoView({behavior:'smooth'})")
    +'</span></div>';
@@ -28489,6 +28529,7 @@ async function renderPlanSemanal(){
    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
    +'<button class="btn btn-g" style="font-size:11px;padding:7px 12px" onclick="regenerarMensajeTienda(\''+s.id+'\')">Regenerar mensaje</button>'
    +'<button class="btn btn-g" style="font-size:11px;padding:7px 12px" onclick="copiarMensajePlan(\'planMensaje_'+s.id+'\')">Copiar mensaje</button>'
+   +'<button class="btn btn-g" style="font-size:11px;padding:7px 12px" title="Con negritas y colores, para pegarlo en un correo" onclick="copiarMensajeCorreo(\''+s.id+'\')">Copiar para correo</button>'
    +'<button class="btn btn-g" style="font-size:11px;padding:7px 12px" onclick="psCopiarObjetivosTienda(\''+s.id+'\')">Copiar objetivos</button>'
    +'<button class="btn btn-g" style="font-size:11px;padding:7px 12px" title="Venta, Marcas Verdes y Club del mes: para mandarlo una vez al empezar el mes" onclick="psCopiarObjetivosMes(\''+s.id+'\')">Copiar objetivos del mes</button>'
    +'<button class="btn btn-p" style="font-size:11px;padding:7px 12px" onclick="guardarPlanTienda(\''+s.id+'\')">Guardar plan</button>'
