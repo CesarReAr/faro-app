@@ -12402,14 +12402,17 @@ async function modalCorreoCopiar(auto){
  const el=document.getElementById('modalCorreoTexto'), aviso=document.getElementById('modalCorreoAviso');
  if(!el) return false;
  const di=(t,ok)=>{ if(aviso){ aviso.textContent=t; aviso.style.color=ok?'var(--green)':'var(--amber)'; } };
- const html=_correoHtmlDocumento(el.innerHTML), texto=el.innerText;
- if(_correoCopiaEvento(html,texto)){ di('Copiado con formato (colores, negritas y tablas): pégalo en el correo.',true); return true; }
+ const texto=el.innerText;
+ // 15/12/2026: primero como antes del 07/12 (solo el contenido, con los colores en cada elemento):
+ // así Outlook en el navegador vuelve a ofrecer su desplegable de pegado. El documento completo
+ // con el evento de copia queda de reserva.
  if(navigator.clipboard&&navigator.clipboard.write&&typeof ClipboardItem!=='undefined'){
   try{
-   await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([texto],{type:'text/plain'})})]);
+   await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([texto],{type:'text/plain'})})]);
    di('Copiado con formato (colores, negritas y tablas): pégalo en el correo.',true); return true;
   }catch(e){ _faroLog('warn','modalCorreoCopiar · clipboard.write',e); }
  }
+ if(_correoCopiaEvento(_correoHtmlDocumento(el.innerHTML),texto)){ di('Copiado con formato (colores, negritas y tablas): pégalo en el correo.',true); return true; }
  if(auto===true){ di('Rapport preparado. Pulsa «Copiar para correo» para copiarlo con formato.',true); return false; }
  _correoSeleccionar(el);
  di('No se ha podido copiar con formato. Está seleccionado: pulsa Ctrl+C o el botón «Copiar para correo».',false);
