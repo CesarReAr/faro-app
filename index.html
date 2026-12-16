@@ -7685,6 +7685,15 @@ function psMensajeCierre(tienda,nombre,semanaInicio,cierre,firma,extra){
  }else{
   partes.push(hayVenta?psResumenSemanaCierre(k):'Esta semana no tenía objetivos y todavía no hay venta cargada.');
  }
+ // 16/12/2026: cómo viene la tienda (semanas anteriores frente a esta), si el plan lo pasa.
+ if(extra&&extra.tendencia&&hayVenta&&typeof _rtLecturaTendencia==='function'){
+  const tS=_tonoSemanaKpis(k), num=v=>(v===null||v===undefined||!Number.isFinite(Number(v)))?null:Number(v);
+  const pctA=num(tS.noComp.length&&tS.vsComp!==null?tS.vsComp:k.vs_ly);
+  const lt=_rtLecturaTendencia([...(extra.tendencia.previas||[]),{pct:pctA,pctTick:num(k.vs_tickets),
+   dif:tS.noComp.length?null:(num(k.ventas)!==null&&num(k.ventas_ly)!==null?k.ventas-k.ventas_ly:null)}],
+   {cerrado:!faltanDias.length,noComp:!!(tS.festivo||tS.noComp.length||extra.tendencia.festivo)});
+  if(lt) partes.push('',lt.txt);
+ }
  const palancas=pendientes?['· Todavía no tenemos el dato de esta semana de Marcas Verdes, Selectivo y Club: os lo pasamos en cuanto llegue.']:(k?psPalancasCierre(k,{sinMv:mvEnMes}):[]);
  if(palancas.length){
   // 30/11/2026: con la fecha de la lectura si es anterior al sábado de la semana que se cierra
@@ -11949,6 +11958,53 @@ async function _rtFamiliasCargar(id,mes){
  try{ const q=await sb.from('ventas_division_faro').select('*').eq('tienda',id); if(q.error) throw q.error; return _rtFamilias(q.data||[],mes); }
  catch(e){ _faroLog('warn','_rtFamiliasCargar',e); return null; }
 }
+// LECTURA DE TENDENCIA (16/12/2026, coordinación). Pura. Mira la venta frente al año pasado de
+// las semanas anteriores (las más antiguas primero) y la de esta semana, y dice cómo viene la
+// tienda: ánimo si venía mal y mejora; motivación sin dramatizar si venía bien y cae, o si sigue
+// por debajo. Sin superlativos y con las cifras antes que el %. Con festivo o con la semana
+// todavía abierta no se hace una lectura negativa. Sin al menos 2 semanas previas, nada.
+// serie: [{pct,pctTick,dif}] (la última es la semana actual). opc: {cerrado,noComp}.
+function _rtLecturaTendencia(serie,opc){
+ const o=opc||{}, s=(serie||[]).filter(Boolean);
+ if(s.length<3) return null;
+ const fin=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v));
+ const act=s[s.length-1], prev=s.slice(0,-1);
+ if(!fin(act.pct)) return null;
+ const a=Number(act.pct);
+ const racha=f=>{ let n=0; for(let i=prev.length-1;i>=0;i--){ if(fin(prev[i].pct)&&f(Number(prev[i].pct))) n++; else break; } return n; };
+ const mal=racha(v=>v<0), bien=racha(v=>v>=0);
+ const p=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1).replace('.',',')+' %';
+ const eur=v=>fin(v)?_eur0(Math.abs(Number(v)))+' ':'';
+ const sem=o.cerrado===false?'en lo que va de semana':'esta semana';
+ const media=n=>prev.slice(-n).reduce((x,y)=>x+Number(y.pct),0)/n;
+ const semanas=n=>n===1?'1 semana':n+' semanas';
+ // Clientes: si venían por debajo y vuelven a superar al año pasado, se dice.
+ const tk=s.map(x=>fin(x.pctTick)?Number(x.pctTick):null), tA=tk[tk.length-1];
+ const tkMal=(()=>{ let n=0; for(let i=tk.length-2;i>=0;i--){ if(tk[i]!==null&&tk[i]<0) n++; else break; } return n; })();
+ const clientes=tA!==null&&tA>=0&&tkMal>=2?' Y vuelven a entrar más clientes que el año pasado ('+p(tA)+').':'';
+ if(mal>=2&&a>=0) return {caso:'remonta',tono:'positivo',
+  txt:'Cambio de tendencia: después de '+semanas(mal)+' por debajo del año pasado, '+sem+' '+(fin(act.dif)?'+'+eur(act.dif)+'('+p(a)+')':p(a))+'. Es el camino: ahora toca mantenerlo.'+clientes};
+ if(mal>=2&&a<0&&a-media(mal)>=2) return {caso:'mejora',tono:'positivo',
+  txt:'Vamos a mejor: de '+p(media(mal))+' de media en las '+mal+' semanas anteriores a '+p(a)+' '+sem+'.'+(fin(act.dif)&&o.cerrado!==false?' Faltan '+eur(act.dif)+'para igualar al año pasado: estamos más cerca.':' Estamos más cerca.')+clientes};
+ if(bien>=2&&a>=0) return {caso:'constancia',tono:'positivo',
+  txt:(bien+1)+' semanas seguidas por encima del año pasado. La constancia es lo que más cuesta: a mantenerla.'+clientes};
+ // Lo negativo, nunca con festivo ni con la semana a medias.
+ if(o.noComp||o.cerrado===false) return null;
+ if(bien>=2&&a<0) return {caso:'tropiezo',tono:'reto',
+  txt:'Semana más floja después de '+semanas(bien)+' por encima del año pasado: '+(fin(act.dif)?eur(act.dif)+'menos ('+p(a)+')':p(a))+'. El equipo ya ha demostrado que sabe hacerlo; con el foco de esta semana recuperamos el ritmo.'};
+ if(mal>=2&&a<0) return {caso:'sigue',tono:'reto',
+  txt:(mal+1)+' semanas por debajo del año pasado. No hace falta cambiarlo todo: una sola acción esta semana, la del foco, y el lunes miramos juntos si se nota.'};
+ return null;
+}
+// Una semana con un festivo del calendario de FARO (aunque el día no esté marcado como no
+// comparable) no se lee en negativo: tono neutro (norma de los mensajes).
+function _rtSemanaConFestivo(desde,hasta){
+ if(!desde||!hasta||typeof RD_FESTIVOS==='undefined') return false;
+ const d=new Date(String(desde).slice(0,10)+'T12:00:00Z'), fin=String(hasta).slice(0,10);
+ for(let i=0;i<7;i++){ const iso=d.toISOString().slice(0,10); if(iso>fin) break;
+  if((RD_FESTIVOS[iso.slice(5,7)]||[]).includes(Number(iso.slice(8,10)))) return true; d.setUTCDate(d.getUTCDate()+1); }
+ return false;
+}
 function rapportTiendaModelo(m){
  const d=m.d||{}, est=m.estado||{cerrado:true,quedan:0}, id=m.s.id, om=m.om||null;
  const cerrado=!!est.cerrado, n=v=>_finite(v)?Number(v):null;
@@ -12067,7 +12123,9 @@ function rapportTiendaModelo(m){
  }
 
  const inc=m.incidencias||[];
- return {cab,resultado,nc,objetivos,filas,notaKpi,mmv,evol:m.evol||[],evolTitulo:m.modo==='month'?'Semanas del mes':'Semanas anteriores',
+ const lectura=(m.modo==='week'&&(m.evol||[]).length>=2)
+  ?_rtLecturaTendencia([...m.evol.map(x=>({pct:x.pct,pctTick:x.pctTick,dif:x.dif})),{pct:k.vs,pctTick:k.vsTick,dif:k.difEur}],{cerrado,noComp:k.noComp||_rtSemanaConFestivo(m.desde,m.hasta)}):null;
+ return {cab,resultado,nc,objetivos,filas,notaKpi,mmv,evol:m.evol||[],lectura,evolTitulo:m.modo==='month'?'Semanas del mes':'Semanas anteriores',
   bien,mejorar,foco,comerciales:(typeof a18F3Rapport==='function'?a18F3Rapport(m.comerciales||null):null),incidencias:{abiertas:inc.filter(_incAbierta),resueltas:inc.filter(x=>!_incAbierta(x)),hoy:m.hoy||_dateISO(new Date())},
   promos:m.promos||[],obs:String(m.obs||'').trim(),firma:m.firma||'',modo:m.modo,familias:m.familias||null};
 }
@@ -12094,6 +12152,7 @@ function _correoFichaHtml(m){
  const linea=x=>'<b>'+gsEsc(x.etiqueta)+':</b> '+gsEsc(x.pre||'')+('v' in x?enColor(x.v,gsEsc(x.col||'')):okColor(x.ok,gsEsc(x.col||'')))+gsEsc(x.post||'');
  const ul=a=>'<ul style="margin:0 0 8px;padding-left:20px;font:14px/1.5 '+F+';'+TX+'">'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
  let html=p('Buenos días, equipo.')+p('<b>'+gsEsc(r.cab.tienda+' · '+r.cab.nombre+' · '+r.cab.etiqueta)+'</b>'+(r.cab.avance?naranja(gsEsc(' ('+r.cab.avance+')')):''));
+ if(r.lectura&&r.lectura.tono==='positivo') html+=h('CÓMO VENIMOS')+p(gsEsc(r.lectura.txt));
  if(r.resultado.length||r.objetivos.length) html+=h('RESULTADO Y OBJETIVOS')+ul([...r.resultado,...r.objetivos].map(linea));
  if(r.nc) html+='<p style="'+NOTA+'">'+naranja('No comparable:')+' '+gsEsc(r.nc)+'</p>';
  if(r.comerciales) html+=h(gsEsc(r.comerciales.titulo.toUpperCase()))+ul(r.comerciales.lineas.map(l=>'<b>'+gsEsc(l.etiqueta)+':</b> '+gsEsc(l.pre)+c(l.color,gsEsc(l.estado))+gsEsc(l.post)));
@@ -12109,6 +12168,7 @@ function _correoFichaHtml(m){
    +r.evol.map(e=>'<tr><td style="'+TD+'">'+gsEsc(e.etiqueta)+'</td><td style="'+TD+';text-align:right">'+_eur0(e.ventas)+'</td><td style="'+TD+';text-align:right">'+enColor(e.pct,(e.dif!==null?_rapportDifEur(e.dif)+' ':'')+(e.pct!==null?'('+fmt(e.pct)+')':'—'))+'</td><td style="'+TD+';text-align:right">'+(e.tickets!==null?_milesES(e.tickets):'—')+(e.pctTick!==null?' '+enColor(e.pctTick,'('+fmt(e.pctTick)+')'):'')+'</td></tr>').join('')+'</table>';
  }
  if(r.bien.length) html+=h('LO QUE ESTÁ FUNCIONANDO')+ul(r.bien.map(x=>gsEsc(x.txt)));
+ if(r.lectura&&r.lectura.tono==='reto') html+=h('CÓMO VENIMOS')+p(gsEsc(r.lectura.txt));
  if(r.mejorar.length) html+=h('LO QUE TENEMOS QUE MEJORAR')
   +'<ol style="margin:0 0 8px;padding-left:22px;font:14px/1.5 '+F+';'+TX+'">'
   +r.mejorar.map(x=>'<li style="margin-bottom:4px">'+gsEsc(x.txt)+(x.como?'<br><b><font color="#1e40af"><span style="color:#1e40af">Qué hacer:</span></font></b> '+gsEsc(_rapportMayus(x.como)):'')+'</li>').join('')+'</ol>';
@@ -12136,11 +12196,13 @@ function _correoFichaWhatsapp(m){
  const r=rapportTiendaModelo(m), L=[];
  const b=x=>'*'+x.etiqueta+':* '+(x.pre||'')+(x.col||'')+(x.post||'');
  L.push('*'+r.cab.tienda+' · '+r.cab.etiqueta+'*'+(r.cab.avance?' ('+r.cab.avance+')':''),'');
+ if(r.lectura&&r.lectura.tono==='positivo') L.push(r.lectura.txt,'');
  [...r.resultado,...r.objetivos].forEach(x=>L.push(b(x)));
  if(r.mmv) L.push('*Marcas Verdes:* '+r.mmv.corto+'.');
  if(r.comerciales){ L.push('','*'+r.comerciales.titulo+'*'); r.comerciales.lineas.forEach(l=>L.push('- '+l.etiqueta+': '+l.pre+'*'+l.estado+'*'+l.post)); }
  const bien=r.bien.slice(0,3), mej=r.mejorar.slice(0,3);
  if(bien.length){ L.push('','*Lo que va bien*'); bien.forEach(x=>L.push('- '+_rtPrimera(x.txt))); }
+ if(r.lectura&&r.lectura.tono==='reto') L.push('',r.lectura.txt);
  if(mej.length){ L.push('','*Lo que tenemos que mejorar*'); mej.forEach((x,i)=>L.push((i+1)+'. '+x.txt+(x.como?' Qué hacer: '+_rapportMayus(_rtPrimera(x.como)):''))); }
  const f=r.foco;
  if(f){
@@ -12196,6 +12258,7 @@ function _rapportTiendaA4Html(r){
   +'<header class="rt-cab"><div><div class="rt-sup">Rapport de tienda · FARO</div><h1>'+e(r.cab.tienda+(r.cab.nombre?' · '+r.cab.nombre:''))+'</h1>'
   +'<div class="rt-per">'+e(r.cab.etiqueta)+(r.cab.avance?' <span class="rt-av">('+e(r.cab.avance)+')</span>':'')+'</div></div>'
   +'<div class="rt-meta">'+(r.firma?'Coordinador: '+e(r.firma)+'<br>':'')+'Preparado el '+fHoy+'</div></header>';
+ if(r.lectura&&r.lectura.tono==='positivo') h+=sec('Cómo venimos','<p>'+e(r.lectura.txt)+'</p>');
  if(r.resultado.length||r.objetivos.length) h+=sec('Resultado y objetivos','<ul class="rt-lin">'+[...r.resultado,...r.objetivos].map(lin).join('')+'</ul>'
   +(r.nc?'<p class="rt-nota"><span class="o">No comparable:</span> '+e(r.nc)+'</p>':''));
  if(r.comerciales) h+=sec(e(r.comerciales.titulo),'<ul class="rt-lin">'+r.comerciales.lineas.map(l=>'<li class="'+(l.clave==='conseguido'?'ok':(l.clave==='no'?'ko':''))+'"><b>'+e(l.etiqueta)+':</b> '+e(l.pre)+'<span style="color:'+l.color+';font-weight:700">'+e(l.estado)+'</span>'+e(l.post)+'</li>').join('')+'</ul>');
@@ -12221,6 +12284,7 @@ function _rapportTiendaA4Html(r){
  if(Fa) a+=sec('Familias','<p>'+e(_rtFamiliasCab(Fa))+'</p>'+(Fa.sinDatos?'':(Fa.motores.length?'<p><b>Lo que va bien</b></p><ul>'+Fa.motores.map(x=>'<li>'+e(_rtFamiliaTxt(x))+'</li>').join('')+'</ul>':'')
   +(Fa.frenos.length?'<p><b>Lo que falta</b></p><ul>'+Fa.frenos.map(x=>'<li>'+e(_rtFamiliaTxt(x))+'</li>').join('')+'</ul>':'<p>Ninguna familia por debajo del año pasado.</p>')));
  if(r.promos.length) a+=sec('Campañas','<ul>'+r.promos.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>');
+ if(r.lectura&&r.lectura.tono==='reto') bb+=sec('Cómo venimos','<p>'+e(r.lectura.txt)+'</p>');
  if(r.mejorar.length) bb+=sec('Lo que tenemos que mejorar','<ol>'+r.mejorar.map(x=>'<li>'+e(x.txt)+(x.como?'<br><span class="q">Qué hacer:</span> '+e(_rapportMayus(x.como)):'')+'</li>').join('')+'</ol>');
  // Primero lo que funciona (izquierda) y después lo que hay que mejorar: el tono de coordinación.
  if(a||bb) h+='<div class="rt-2"><div>'+a+'</div><div>'+bb+'</div></div>';
@@ -12294,7 +12358,7 @@ async function modalCorreoPreparar(copiar){
  // Si mientras tanto se ha elegido otro periodo, manda el último.
  if(turno!==modalCorreoTurno) return;
  const filas=(historicalRowsCache||[]).filter(r=>r.tienda===s.id);
- const datos={s,d,etiqueta,modo,fecha:it.date||null,mes,om,evol:_rapportEvolFicha(),obs:modalCorreoObs,hoy:_dateISO(new Date()),
+ const datos={s,d,etiqueta,modo,fecha:it.date||null,desde,hasta,mes,om,evol:_rapportEvolFicha(),obs:modalCorreoObs,hoy:_dateISO(new Date()),
   estado:_correoFichaEstado(filas,desde,hasta),objetivo,promos:_correoFichaPromos(s.id,desde,hasta),firma:currentUser||'',
   focoTienda,focoPlan,familias,comerciales:a18Com||null,incidencias:(typeof _incDelPeriodo==='function'?_incDelPeriodo(incidencias,[s.id],desde,hasta,'tienda',(latestHistoryDate&&hasta>=latestHistoryDate)?_dateISO(new Date()):null):[]),mmv:_mmvFichaDatos(s.id,d,_modalMesDe(it),modo,hasta),club:_clubPenetracion(s.id,hasta,typeof fidDatos!=='undefined'?fidDatos:[])};
  modalCorreoDatos=datos;
@@ -27512,7 +27576,22 @@ function _planMensajeUnico(tienda,fila,ctx){
  const ant=(typeof planCache!=='undefined'&&planCache.get)?planCache.get('__anterior__'+tienda):null;
  if(!ant||!ant.cierre) return '';
  const s=(stores||[]).find(x=>x.id===tienda)||{};
- return psMensajeCierre(tienda,s.name,_planRestaDias(planSemanaInicio,7),ant.cierre,currentUser,{foco:_planBloqueFoco(fila,ctx)});
+ const cerrada=_planRestaDias(planSemanaInicio,7);
+ return psMensajeCierre(tienda,s.name,cerrada,ant.cierre,currentUser,{foco:_planBloqueFoco(fila,ctx),tendencia:_planTendencia(tienda,cerrada)});
+}
+// Las 4 semanas anteriores a la que se cierra (venta y clientes frente al año pasado, días
+// comparables), para la lectura de tendencia del mensaje. Sin datos, null.
+function _planTendencia(tienda,lunes){
+ try{
+  if(typeof _visSemanaTienda!=='function'||typeof psFactorIva!=='function') return null;
+  const filas=(historicalRowsCache||[]).filter(r=>r.tienda===tienda);
+  if(!filas.length) return null;
+  const factor=psFactorIva(filas).factor;
+  const previas=[4,3,2,1].map(n=>{ const w=_visSemanaTienda(filas,_planRestaDias(lunes,7*n),factor,null);
+   return {pct:w.vsVenta,pctTick:w.vsTickets,dif:(w.venta!==null&&w.ventaLY!==null)?w.venta-w.ventaLY:null}; });
+  const sab=_planRestaDias(lunes,-5);
+  return {previas,festivo:typeof _rtSemanaConFestivo==='function'&&_rtSemanaConFestivo(lunes,sab)};
+ }catch(e){ return null; }
 }
 
 // Textos que el coordinador ha retocado a mano y ha dicho que se mantienen, con el mensaje
