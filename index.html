@@ -336,6 +336,23 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .vis-est-descartada{opacity:.6}.vis-est-realizada{border-left:3px solid #059669}
 .vis-est-propuesta{border-style:dashed}.vis-est-confirmada{border-left:3px solid var(--blue,#2563eb)}
 .vis-dia-fest{background:#f8fafc;outline:1px dashed var(--rule)}.vis-dia-fest .vis-dia-t{color:#92400e}
+.vis-ci{background:var(--bg-card);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+.vis-ci-c{font-size:12px;margin-bottom:8px}
+.vis-ci-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin-bottom:8px}
+.vis-ci-t{padding:4px 10px;border-left:1px solid var(--rule)}.vis-ci-t:first-child{border-left:0;padding-left:0}
+.vis-ci-n{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}.vis-ci-l{font-size:11px;color:var(--ink-soft)}.vis-ci-l span{margin-left:6px;font-weight:700;color:var(--ink)}
+.vis-ci-panel{margin-top:8px;border-top:1px solid var(--rule);padding-top:8px}
+.vis-pen{border-left:3px solid var(--amber,#d97706)}.vis-pen-f{font-size:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0}
+.vis-in{font-size:12px;padding:5px 7px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);font-family:inherit}
+.vis-fi-l{display:block;font-size:12px;font-weight:700;margin:8px 0 4px}.vis-fi-l .vis-in{display:block;width:100%;box-sizing:border-box;margin-top:4px;font-weight:400}
+.vis-fi-c{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px}.vis-fi-c .vis-in:first-child{flex:1;min-width:220px}
+.vis-fi-b{margin-bottom:6px;font-size:12px}.vis-est-no_realizada{border-left:3px solid var(--amber,#d97706)}
+@media (max-width:640px){.vis-ci-g{grid-template-columns:repeat(3,minmax(0,1fr))}.vis-ci-t:nth-child(4){border-left:0;padding-left:0}}
+.vis-ta-f{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--rule);font-size:12px}
+.vis-ta-venc{border-left:3px solid var(--amber,#d97706);padding-left:8px}
+.vis-ta-n{margin-top:6px;font-size:12px}.vis-ta-n summary{cursor:pointer;font-weight:700}
+.vis-in-s{width:140px}
+@media (max-width:640px){.vis-ta-f{flex-direction:column}}
 .vis-sel{font-size:10px;padding:3px 4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--ink)}
 /* Análisis visual (05/12/2026): gráficos de Mi Área y de la ficha. */
 .av-barra{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
@@ -29226,7 +29243,7 @@ const VIS_REGLAS_DEFECTO={
 };
 const VIS_PRIORIDADES=['alta','media','seguimiento','mantenimiento'];
 const VIS_ETIQUETA={alta:'Alta',media:'Media',seguimiento:'Seguimiento',mantenimiento:'Mantenimiento',sin_datos:'Sin datos suficientes'};
-const VIS_ESTADOS={propuesta:'Propuesta',confirmada:'Confirmada',aplazada:'Aplazada',descartada:'Descartada',realizada:'Realizada'};
+const VIS_ESTADOS={propuesta:'Propuesta',confirmada:'Confirmada',aplazada:'Aplazada',descartada:'Descartada',realizada:'Realizada',no_realizada:'No realizada'};
 // Textos libres (objetivo, resultado, motivos): sin datos laborales, correos ni teléfonos.
 const VIS_TEXTO_PROHIBIDO=/@|\b\d{3}[ .]?\d{3}[ .]?\d{3}\b|\b(horas?|horari\w*|turnos?|bajas?|ausenci\w*|vacacion\w*|contrat\w*|ampliaci\w*|recuperaci\w*|nominas?|salari\w*|enferm\w*|dni|nie)\b/i;
 
@@ -29375,6 +29392,7 @@ function _visPropuesta(evaluaciones,lunesAnalizado,completa,reglas,ahora,festivo
 // decidido a mano se conserva cuando llegan los datos (_visRegenera).
 function _visEditable(cal,permiso){
  if(!permiso||!permiso.editar) throw new Error('Tu rol puede consultar el calendario, pero no cambiarlo.');
+ if(cal&&cal.cierre) throw new Error('Esta semana de visitas ya está cerrada.');
 }
 function _visCambia(cal,id,permiso,cambio,accion,motivo,quien,ahora){
  _visEditable(cal,permiso);
@@ -29456,7 +29474,9 @@ function _visRegenera(anterior,nueva){
  const otras=anterior.visitas.filter(v=>decidida(v)&&!ids.has(v.id));
  const conDecision=new Set([...conservadas,...otras].filter(decidida).map(v=>v.tienda));
  const visitas=[...conservadas.filter(v=>decidida(v)||!conDecision.has(v.tienda)),...otras];
- return {...nueva,version:(anterior.version||1)+1,visitas,revisadaPor:null,revisadaEn:null};
+ if(anterior.cierre) return anterior;
+ return {...nueva,version:(anterior.version||1)+1,visitas,revisadaPor:null,revisadaEn:null,
+  ...(anterior.recuperadas?{recuperadas:anterior.recuperadas}:{})};
 }
 
 // ── Mensaje para dirección (10/11/2026, coordinación) ─────────────
@@ -30488,10 +30508,10 @@ async function renderVisitas(){
  // calendario (calendarios guardados de lunes a viernes pasan a lunes a sábado).
  const firma=a.propuesta.visitas.map(v=>v.tienda+':'+v.prioridad+':'+(v.fecha||'')).join('|')+'#'+a.completa;
  const otrosDias=cal&&(cal.dias||[]).join()!==a.propuesta.dias.join();
- if(!cal||otrosDias||(!cal.definitiva&&(a.completa||cal.firma!==firma))){
+ if(!cal||(!cal.cierre&&(otrosDias||(!cal.definitiva&&(a.completa||cal.firma!==firma))))){
   cal=_visGuardar(clave,{..._visRegenera(cal,a.propuesta),firma});
  }
- visEstado={lunes,analisis:a,calendario:cal,clave,reglas};
+ visEstado={lunes,analisis:a,calendario:cal,clave,reglas,anterior:_visLeerLocal(_visClaveCal(_visSumaDias(a.propuesta.semanaPropuesta,-7)))};
  _visPinta();
 }
 
@@ -30523,14 +30543,17 @@ function _visPinta(){
  const mover=v=>edita?'<select class="vis-sel" onchange="visMoverA(\''+E(v.id)+'\',this.value)"><option value="">Mover a…</option>'
   +cal.dias.map((d,i)=>'<option value="'+d+'"'+(v.fecha===d&&v.estado!=='aplazada'&&v.estado!=='descartada'?' disabled':'')+'>'+etiquetaDia(d,i)+'</option>').join('')
   +'<option value="__sin">Sin fecha</option></select>':'';
- const estadoTxt=v=>v.estado==='propuesta'?'Recomendada por FARO (sin confirmar)':VIS_ESTADOS[v.estado];
+ const estadoTxt=v=>(v.estado==='propuesta'?'Recomendada por FARO (sin confirmar)':VIS_ESTADOS[v.estado])+(v.noPlanificada?' · no planificada':'')+(v.recuperadaDe?' · recuperada':'');
+ const compTxt=v=>(v.compromisos||[]).length?'<div><b>Compromisos:</b> '+v.compromisos.map(k=>E(k.texto)+' ('+E(_visRespTxt(k))+')').join(' · ')+'</div>':'';
  const tarjeta=v=>'<div class="vis-card vis-est-'+E(v.estado)+'"><div><b>'+E(v.tienda)+'</b> '+E(v.nombre)+' '+pri(v.prioridad)+'</div>'
   +'<div class="vis-est">'+E(estadoTxt(v))+(v.motivoCambio?' · '+E(v.motivoCambio):'')+'</div>'
   +'<div class="vis-mot">'+E(v.motivo)+'</div>'
   +(v.objetivo?'<div><b>Objetivo:</b> '+E(v.objetivo)+'</div>':'')
   +(v.resultado?'<div><b>Resultado:</b> '+E(v.resultado)+'</div>':'')
   +(v.proximoSeguimiento?'<div><b>Próximo seguimiento:</b> '+_visFechaES(v.proximoSeguimiento)+'</div>':'')
-  +(v.estado==='realizada'?'<div class="vis-acc"><span class="vis-cerrada">Realizada · cerrada</span></div></div>':'<div class="vis-acc">'+(v.estado==='propuesta'?btn(v.id,'confirmar','Confirmar'):'')+mover(v)+(v.estado!=='aplazada'?btn(v.id,'aplazar','Aplazar'):'')
+  +compTxt(v)
+  +(v.estado==='realizada'?'<div class="vis-acc"><span class="vis-cerrada">Realizada · cerrada</span><button class="btn btn-g vis-b" onclick="visInforme(\'tienda\',\''+E(v.id)+'\')">Informe para la tienda</button></div></div>'
+  :v.estado==='no_realizada'||cal.cierre?'</div>':'<div class="vis-acc">'+(v.estado==='propuesta'?btn(v.id,'confirmar','Confirmar'):'')+mover(v)+(v.estado!=='aplazada'?btn(v.id,'aplazar','Aplazar'):'')
   +(v.estado!=='descartada'?btn(v.id,'descartar','Descartar'):'')+btn(v.id,'objetivo','Objetivo')+btn(v.id,'realizada','Realizada')+'</div></div>');
  const activas=v=>v.estado!=='descartada'&&v.estado!=='aplazada';
  const enDia=v=>activas(v)&&v.fecha&&cal.dias.includes(v.fecha);
@@ -30551,6 +30574,7 @@ function _visPinta(){
   +' <select id="visManDia"><option value="">Elige el día…</option>'+cal.dias.map((d,i)=>'<option value="'+d+'">'+etiquetaDia(d,i)+'</option>').join('')+'<option value="__sin">Sin fecha</option></select>'
   +' <input id="visManMotivo" placeholder="Motivo" style="min-width:220px"> <button class="btn btn-g vis-b" onclick="visAnadir()">Añadir</button>'
   +' <span class="vis-nota" style="margin:0">Si FARO ya la recomendaba, pasa a ese día. Si ya tenía una visita otro día, se añade otra.</span>'
+  +' <button class="btn btn-g vis-b" onclick="visAnadirNoPlanificada()">Registrar como no planificada</button>'
   +' <button class="btn btn-p vis-b" onclick="visMarcarRevisada()">Marcar propuesta como revisada</button></div>':'';
  const R=_visReglas(visEstado.reglas);
  const reglasHtml='<details class="vis-reglas"><summary>Reglas de prioridad (configurables)</summary><p class="vis-nota">Valores por defecto documentados en VIS_REGLAS_DEFECTO. Los cambios se guardan solo en este navegador.</p>'
@@ -30566,8 +30590,159 @@ function _visPinta(){
   +'<p>Seguimiento para el mes siguiente: '+E(rm.seguimientoSiguienteMes.join(', ')||'ninguno')+'</p></details>';
  const correo='<div class="vis-anadir"><button class="btn btn-p vis-b" onclick="visMensajeDirector()">Generar correo para dirección</button>'
   +'<span class="vis-nota" style="margin:0">Con el calendario tal como está ahora, incluidos los cambios hechos a mano.</span></div><div id="visCorreo"></div>';
- out.innerHTML=aviso+cab+correo+recom+cuenta+cal5+resto+anadir+reglasHtml+resumen
+ out.innerHTML=aviso+cab+_visBloqueCierre(cal,edita)+_visBloquePendientes(cal,edita)+'<div id="visFicha"></div>'+_visBloqueTareas(edita)+correo+recom+cuenta+cal5+resto+anadir+reglasHtml+resumen
   +'<p class="vis-nota">Solo cifras comerciales de FARO (venta, tickets, ticket medio, unidades por ticket, Club y objetivo). Sin datos de personas ni de NEXO. La evolución de una tienda no demuestra el efecto de una visita.</p>';
+}
+
+// Cabecera del cierre semanal: cifras de la semana y, si está abierta, el botón para cerrarla.
+function _visBloqueCierre(cal,edita){
+ const b=_visBalance(cal), E=gsEsc;
+ const tile=(t,v,n)=>'<div class="vis-ci-t"><div class="vis-ci-n">'+v+'</div><div class="vis-ci-l">'+t+(n?'<span>'+n+'</span>':'')+'</div></div>';
+ const cab=cal.cierre?'<b>Semana '+_isoWeek(cal.semanaPropuesta)+' cerrada</b> el '+E(new Date(cal.cierre.cerradoEn).toLocaleDateString('es-ES'))+(cal.cierre.cerradoPor?' por '+E(cal.cierre.cerradoPor):'')+'.'
+  :'<b>Semana '+_isoWeek(cal.semanaPropuesta)+' abierta.</b> Al terminarla, ciérrala: lo confirmado que no se hizo pide motivo y lo aplazado pasa a la semana siguiente.';
+ return '<section class="vis-ci" aria-label="Cierre de la semana de visitas"><div class="vis-ci-c">'+cab+'</div><div class="vis-ci-g">'
+  +tile('Previstas',b.previstas)+tile('Realizadas',b.realizadas,b.cumplimiento!==null?_visFmtNum(b.cumplimiento,1)+' %':'')
+  +tile('No planificadas',b.noPlanificadas)+tile('No realizadas',b.noRealizadas)+tile('Aplazadas',b.aplazadas)+tile('Canceladas',b.descartadas)+tile('Por cerrar',b.pendientes)+'</div>'
+  +'<div class="vis-acc">'+(edita&&!cal.cierre?'<button class="btn btn-p vis-b" onclick="visCierreAbrir()">Cerrar la semana de visitas</button>':'')
+  +'<button class="btn btn-g vis-b" onclick="visInforme(\'coordinador\')">Informe para el coordinador</button>'
+  +'<button class="btn btn-g vis-b" onclick="visInforme(\'director\')">Informe para el director de retail</button></div><div id="visCierre"></div></section>';
+}
+function _visBloquePendientes(cal,edita){
+ const pen=_visPendientes(visEstado&&visEstado.anterior,cal), E=gsEsc;
+ if(!pen.length) return '';
+ const dias=d=>'<select class="vis-sel" id="visPenDia_'+E(p2id(d))+'"><option value="">Elige el día…</option>'+cal.dias.map(x=>'<option value="'+x+'">'+E(_visDiaTexto(x))+'</option>').join('')+'</select>';
+ const p2id=p=>p.id.replace(/[^A-Za-z0-9_]/g,'_');
+ return '<section class="vis-ci vis-pen"><div class="vis-ci-c"><b>Pendientes de validar de la semana '+_isoWeek(pen[0].semanaOrigen)+'</b> · no se hicieron o se aplazaron. Decide si se recuperan esta semana.</div>'
+  +pen.map(p=>'<div class="vis-pen-f"><b>'+E(p.tienda)+'</b> '+E(p.nombre)+' <span class="vis-nota" style="margin:0">'+E(p.motivo)+'</span>'
+   +(edita&&!cal.cierre?' '+dias(p)+' <button class="btn btn-p vis-b" onclick="visPendiente(\''+E(p.id)+'\',true)">Recuperar</button><button class="btn btn-g vis-b" onclick="visPendiente(\''+E(p.id)+'\',false)">No recuperar</button>':'')+'</div>').join('')+'</section>';
+}
+function _visBloqueTareas(edita){
+ const E=gsEsc, hoy=_dateISO(new Date());
+ const todas=_visTareas(_visTodosCalendarios()), ab=_visTareasOrden(todas.filter(x=>x.estado==='abierta'),hoy);
+ const hechas=todas.filter(x=>x.estado!=='abierta').sort((a,b)=>String(b.cerradaEl||'').localeCompare(String(a.cerradaEl||''))).slice(0,8);
+ const origen=x=>x.tipo==='compromiso'?'De la visita a '+x.tienda:x.origen==='surge'?'Ha surgido':'Lo pide: '+(VIS_PIDE[x.pide]||'');
+ const fila=x=>{ const venc=x.estado==='abierta'&&x.limite&&x.limite<hoy;
+  return '<div class="vis-ta-f'+(venc?' vis-ta-venc':'')+'"><div><b>'+E(x.texto)+'</b><div class="vis-nota" style="margin:2px 0 0">'+E(origen(x))
+   +(x.tienda&&x.tipo!=='compromiso'?' · '+E(x.tienda):(!x.tienda&&x.tipo!=='compromiso'?' · General':''))+(x.limite?' · '+(venc?'venció el ':'para el ')+_visFechaES(x.limite).slice(0,5):'')
+   +' · Responsable: '+E(_visRespTxt(x))+(x.estado!=='abierta'?' · <b>'+E(VIS_TAREA_ESTADOS[x.estado])+'</b>':'')+'</div></div>'
+   +(edita&&x.estado==='abierta'?'<div class="vis-acc" style="margin:0"><button class="btn btn-p vis-b" onclick="visTareaMarca(\''+E(x.id)+'\',\'hecha\')">Hecha</button><button class="btn btn-g vis-b" onclick="visTareaMarca(\''+E(x.id)+'\',\'no_se_hace\')">No se hace</button></div>':'')+'</div>'; };
+ const opt=o=>Object.entries(o).map(([a,b])=>'<option value="'+a+'">'+E(b)+'</option>').join('');
+ const form=edita?'<details class="vis-ta-n"><summary>Nueva tarea</summary><div class="vis-fi-c" style="margin-top:6px"><input class="vis-in" id="visTaTxt" placeholder="Qué hay que hacer"> <button type="button" class="btn btn-g vis-b" onclick="visDictar(\'visTaTxt\')">Dictar</button></div>'
+  +'<div class="vis-fi-c"><select class="vis-sel" id="visTaOri" onchange="document.getElementById(\'visTaPide\').style.display=this.value===\'piden\'?\'\':\'none\'"><option value="piden">Me lo piden</option><option value="surge">Ha surgido</option></select>'
+  +' <select class="vis-sel" id="visTaPide"><option value="">¿Quién?</option>'+opt(VIS_PIDE)+'</select>'
+  +' <select class="vis-sel" id="visTaTienda"><option value="">General</option>'+(stores||[]).map(s=>'<option value="'+E(s.id)+'">'+E(s.id)+'</option>').join('')+'</select>'
+  +' <label class="vis-nota" style="margin:0">Para el <input type="date" class="vis-in" id="visTaLim"></label>'
+  +' <select class="vis-sel" id="visTaResp">'+opt(VIS_RESPONSABLES).replace('value="coordinacion"','value="coordinacion" selected')+'</select> <input class="vis-in vis-in-s" id="visTaCargo" placeholder="Cargo (opcional)">'
+  +' <button class="btn btn-p vis-b" onclick="visTareaAnadir()">Añadir</button></div></details>':'';
+ return '<section class="vis-ci vis-ta" aria-label="Tareas del coordinador"><div class="vis-ci-c"><b>Mis tareas</b> · lo que te piden, lo que surge y los compromisos de visita a cargo de Coordinación'
+  +' <span class="vis-nota" style="margin:0">('+ab.length+(ab.length===1?' abierta':' abiertas')+(ab.filter(x=>x.limite&&x.limite<hoy).length?', '+ab.filter(x=>x.limite&&x.limite<hoy).length+' con la fecha pasada':'')+')</span></div>'
+  +(ab.length?ab.map(fila).join(''):'<p class="vis-nota" style="margin:0 0 6px">Sin tareas abiertas.</p>')+form
+  +(hechas.length?'<details class="vis-ta-n"><summary>Cerradas recientemente ('+hechas.length+')</summary>'+hechas.map(fila).join('')+'</details>':'')+'</section>';
+}
+function visTareaAnadir(){
+ const g=x=>(document.getElementById(x)||{}).value||'';
+ const d={texto:g('visTaTxt'),origen:g('visTaOri'),pide:g('visTaPide'),tienda:g('visTaTienda'),limite:g('visTaLim'),responsable:g('visTaResp'),cargo:g('visTaCargo')};
+ _visAplicaTareas(c=>visTareaNueva(c,d,_visPermiso(),(stores||[]).map(x=>x.id),currentUser||''));
+}
+function visTareaMarca(id,estado){ _visAplicaTareas(c=>visTareaEstado(c,id,estado,_visPermiso(),currentUser||'')); }
+// Las tareas se apuntan aunque la semana de visitas esté cerrada (el cierre bloquea las visitas).
+function _visAplicaTareas(fn){
+ try{ visEstado.calendario=_visGuardar(visEstado.clave,fn(visEstado.calendario)); _visPinta(); }catch(e){ alert(e.message||e); }
+}
+function visCierreAbrir(){
+ const el=document.getElementById('visCierre'), cal=visEstado.calendario, E=gsEsc;
+ if(!el) return;
+ const ab=cal.visitas.filter(v=>v.estado==='confirmada');
+ const mot='<option value="">Motivo…</option>'+VIS_MOTIVOS_NO.map(m=>'<option>'+E(m)+'</option>').join('');
+ el.innerHTML='<div class="vis-ci-panel">'+(ab.length?'<p class="vis-nota">Estas visitas estaban confirmadas y no se han marcado como realizadas. Si se hicieron, pulsa antes «Realizada» en su tarjeta.</p>'
+  +ab.map(v=>'<div class="vis-pen-f" data-cierre="'+E(v.id)+'"><b>'+E(v.tienda)+'</b> '+E(v.fecha?_visDiaTexto(v.fecha):'sin fecha')
+   +' <select class="vis-sel" data-k="estado"><option value="">¿Qué pasó?</option><option value="no_realizada">No se hizo</option><option value="aplazada">Aplazar a la semana siguiente</option></select>'
+   +' <select class="vis-sel" data-k="motivo">'+mot+'</select> <input class="vis-in" data-k="texto" placeholder="Detalle (opcional)">'
+   +' <label class="vis-nota" style="margin:0"><input type="checkbox" data-k="recuperar"> recuperarla la semana siguiente</label></div>').join('')
+  :'<p class="vis-nota">No queda ninguna visita confirmada por cerrar.</p>')
+  +'<div class="vis-acc"><button class="btn btn-p vis-b" onclick="visCierreConfirmar()">Cerrar la semana</button><button class="btn btn-g vis-b" onclick="document.getElementById(\'visCierre\').innerHTML=\'\'">Cancelar</button></div></div>';
+}
+function visCierreConfirmar(){
+ const dec={};
+ document.querySelectorAll('[data-cierre]').forEach(f=>{ const g=k=>f.querySelector('[data-k="'+k+'"]');
+  dec[f.dataset.cierre]={estado:g('estado').value,motivo:g('motivo').value,texto:g('texto').value,recuperar:g('recuperar').checked}; });
+ _visAplica(c=>visCerrarSemana(c,dec,_visPermiso(),currentUser||''));
+}
+function visPendiente(id,recuperar){
+ const p=_visPendientes(visEstado.anterior,visEstado.calendario).find(x=>x.id===id);
+ if(!p) return;
+ let f=null;
+ if(recuperar){ const s=document.getElementById('visPenDia_'+id.replace(/[^A-Za-z0-9_]/g,'_')); f=s&&s.value; if(!f){ alert('Elige el día para recuperar la visita.'); return; } }
+ _visAplica(c=>visValidarPendiente(c,p,f,_visPermiso(),currentUser||''));
+}
+function visAnadirNoPlanificada(){
+ const t=document.getElementById('visManTienda').value, dia=document.getElementById('visManDia').value, m=document.getElementById('visManMotivo').value;
+ if(!dia||dia==='__sin'){ alert('Elige el día en que se hizo la visita.'); return; }
+ const s=(stores||[]).find(x=>x.id===t);
+ _visAplica(c=>visNoPlanificada(c,t,s?s.name:t,dia,m,_visPermiso(),(stores||[]).map(x=>x.id),currentUser||''));
+}
+function _visTodosCalendarios(){
+ const cal=visEstado&&visEstado.calendario, otros=_visCalendariosGuardados().filter(c=>!cal||c.semanaPropuesta!==cal.semanaPropuesta);
+ return cal?[...otros,cal]:otros;
+}
+// Ficha de la visita (en lugar de las dos preguntas de antes).
+function visFichaAbrir(id){
+ const el=document.getElementById('visFicha'), cal=visEstado.calendario, v=cal.visitas.find(x=>x.id===id), E=gsEsc;
+ if(!el||!v) return;
+ const ev=((visEstado.analisis&&visEstado.analisis.evaluaciones)||[]).find(e=>e.tienda===v.tienda);
+ visEstado.fichaCifras=ev&&ev.datos&&Object.keys(ev.datos).length?ev.datos:null;
+ const previos=_visCompromisos(_visTodosCalendarios(),v.tienda).filter(k=>k.estado==='abierto'&&!k.id.startsWith(v.id+'_'));
+ const mic=c=>'<button type="button" class="btn btn-g vis-b" title="Dictar" onclick="visDictar(\''+c+'\')">Dictar</button>';
+ const fila=i=>'<div class="vis-fi-c"><input class="vis-in" id="visFiC'+i+'" placeholder="Compromiso '+(i+1)+'"> '+mic('visFiC'+i)
+  +' <select class="vis-sel" id="visFiR'+i+'">'+Object.entries(VIS_RESPONSABLES).map(([a,b])=>'<option value="'+a+'">'+b+'</option>').join('')+'</select>'
+  +' <input class="vis-in vis-in-s" id="visFiK'+i+'" placeholder="Cargo (opcional)">'
+  +' <label class="vis-nota" style="margin:0">Revisión <input type="date" class="vis-in" id="visFiF'+i+'"></label></div>';
+ el.innerHTML='<section class="vis-ci vis-fi" aria-label="Ficha de la visita"><div class="vis-ci-c"><b>Ficha de la visita · '+E(v.tienda)+' '+E(v.nombre)+'</b> · '+E(v.fecha?_visDiaTexto(v.fecha):'sin fecha')+'</div>'
+  +(visEstado.fichaCifras?'<p class="vis-nota" style="margin:0 0 8px">Cifras de la semana analizada: '+E(_visCifrasTxt(visEstado.fichaCifras))+'</p>':'')
+  +(previos.length?'<div class="vis-fi-b"><b>Compromisos abiertos de visitas anteriores</b>'+previos.map(k=>'<div class="vis-pen-f">'+E(k.texto)+' <span class="vis-nota" style="margin:0">('+E(VIS_RESPONSABLES[k.responsable])+(k.revision?', revisión '+_visFechaES(k.revision).slice(0,5):'')+')</span>'
+    +' <select class="vis-sel" data-rev="'+E(k.id)+'">'+Object.entries(VIS_COMP_ESTADOS).map(([a,b])=>'<option value="'+a+'">'+b+'</option>').join('')+'</select></div>').join('')+'</div>':'')
+  +'<label class="vis-fi-l">Objetivo de la visita <input class="vis-in" id="visFiObj" value="'+E(v.objetivo||'')+'"></label>'
+  +'<label class="vis-fi-l">Lo que has visto '+mic('visFiObs')+'<textarea class="vis-in" id="visFiObs" rows="4"></textarea></label>'
+  +'<div class="vis-fi-l">Compromisos</div>'+[0,1,2].map(fila).join('')
+  +'<label class="vis-fi-l">Próximo seguimiento <input type="date" class="vis-in" id="visFiProx"></label>'
+  +'<p class="vis-nota">Solo temas comerciales: sin datos de personas, horarios ni bajas. El dictado usa el reconocimiento de voz de Chrome, que envía el audio a Google.</p>'
+  +'<div class="vis-acc"><button class="btn btn-p vis-b" onclick="visFichaGuardar(\''+E(id)+'\')">Guardar como realizada</button><button class="btn btn-g vis-b" onclick="document.getElementById(\'visFicha\').innerHTML=\'\'">Cancelar</button><span id="visDictado" class="vis-nota" style="margin:0"></span></div></section>';
+ el.scrollIntoView({block:'start',behavior:'smooth'});
+}
+function visFichaGuardar(id){
+ const g=x=>(document.getElementById(x)||{}).value||'';
+ const rev={}; document.querySelectorAll('[data-rev]').forEach(s=>{ rev[s.dataset.rev]=s.value; });
+ const ficha={objetivo:g('visFiObj'),observado:g('visFiObs'),proximo:g('visFiProx'),revisiones:rev,cifras:visEstado.fichaCifras||null,
+  compromisos:[0,1,2].map(i=>({texto:g('visFiC'+i),responsable:g('visFiR'+i),cargo:g('visFiK'+i),revision:g('visFiF'+i)}))};
+ _visAplica(c=>visFicha(c,id,ficha,_visPermiso(),currentUser||''));
+}
+function visDictar(campo){
+ const el=document.getElementById(campo), av=document.getElementById('visDictado');
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!el) return;
+ if(!SR){ if(av) av.textContent='Este navegador no permite dictar. Usa Chrome o escribe el texto.'; return; }
+ const r=new SR(); r.lang='es-ES'; r.interimResults=false;
+ r.onresult=e=>{ const t=Array.from(e.results).map(x=>x[0].transcript).join(' '); el.value=(el.value?el.value.trim()+' ':'')+t; if(av) av.textContent='Dictado añadido.'; };
+ r.onerror=e=>{ if(av) av.textContent='No se ha podido dictar ('+(e.error||'error')+').'; };
+ if(av) av.textContent='Escuchando… habla ahora.';
+ r.start();
+}
+function visInforme(tipo,id){
+ const el=document.getElementById('visCorreo'), cal=visEstado&&visEstado.calendario;
+ if(!el||!cal) return;
+ const hoy=_dateISO(new Date()), firma=(currentUser&&currentUser!=='Usuario')?String(currentUser).split(' ')[0]:'';
+ let titulo, texto;
+ try{
+  if(tipo==='tienda'){ const v=cal.visitas.find(x=>x.id===id); titulo='Informe para la tienda '+(v?v.tienda:''); texto=_visInformeTienda(cal,id,_visCompromisos(_visTodosCalendarios(),v&&v.tienda),firma); }
+  else if(tipo==='coordinador'){ titulo='Informe para el coordinador'; texto=_visInformeCoordinador(cal,_visCompromisos(_visTodosCalendarios()),hoy,_visTareas(_visTodosCalendarios())); }
+  else { titulo='Informe para el director de retail'; texto=_visInformeDirector(cal,_visCompromisos(_visTodosCalendarios()),hoy,firma); }
+ }catch(e){ alert(e.message||e); return; }
+ visEstado.correo={asunto:titulo,cuerpo:texto};
+ el.innerHTML='<div style="background:var(--bg-card);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;margin-bottom:12px">'
+  +'<div style="font-size:12px;margin-bottom:6px"><b>'+gsEsc(titulo)+'</b></div>'
+  +'<textarea id="visCorreoTxt" style="width:100%;min-height:260px;font-size:12px;font-family:inherit;border:1px solid var(--rule);border-radius:6px;padding:8px;box-sizing:border-box">'+gsEsc(texto)+'</textarea>'
+  +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center"><button class="btn btn-p vis-b" onclick="visCorreoCopiar()">Copiar texto</button><span id="visCorreoOk" class="vis-nota" style="margin:0"></span></div></div>';
+ el.scrollIntoView({block:'start',behavior:'smooth'});
 }
 
 function _visAplica(fn){
@@ -30585,7 +30760,8 @@ function visAccion(id,acc){
  if(acc==='aplazar'){ const m=prompt('Motivo para aplazar la visita:'); if(m===null) return; return _visAplica(c=>visAplazar(c,id,m,p,q)); }
  if(acc==='descartar'){ const m=prompt('Motivo para descartar la visita:'); if(m===null) return; return _visAplica(c=>visDescartar(c,id,m,p,q)); }
  if(acc==='objetivo'){ const t=prompt('Objetivo de la visita (comercial, sin datos de personas):',v.objetivo||''); if(t===null) return; return _visAplica(c=>visObjetivo(c,id,t,p,q)); }
- if(acc==='realizada'){ const r=prompt('Resultado de la visita (comercial, sin datos de personas):',v.resultado||''); if(r===null) return; const s=prompt('Próximo seguimiento (AAAA-MM-DD, vacío si no hace falta):',v.proximoSeguimiento||''); if(s===null) return; return _visAplica(c=>visRealizada(c,id,r,s.trim()||null,p,q)); }
+ if(acc==='realizada') return visFichaAbrir(id);
+ if(acc==='realizada_antes'){ const r=prompt('Resultado de la visita (comercial, sin datos de personas):',v.resultado||''); if(r===null) return; const s=prompt('Próximo seguimiento (AAAA-MM-DD, vacío si no hace falta):',v.proximoSeguimiento||''); if(s===null) return; return _visAplica(c=>visRealizada(c,id,r,s.trim()||null,p,q)); }
 }
 function visAnadir(){
  const t=document.getElementById('visManTienda').value, dia=document.getElementById('visManDia').value, m=document.getElementById('visManMotivo').value;
@@ -30630,6 +30806,218 @@ function visGuardarReglas(){
  const r={}; document.querySelectorAll('[data-regla]').forEach(i=>{ if(i.value!=='') r[i.dataset.regla]=Number(i.value); });
  _visGuardarLocal('reglas_'+(currentUserId||'sin_sesion'),r); renderVisitas();
 }
+// ─── VISITAS · CIERRE SEMANAL, FICHA Y COMPROMISOS (prototipo 15/12/2026, rama aparte)
+// Todo va dentro del calendario de la semana (visitas_faro.calendario, jsonb): no cambia Supabase.
+// Una semana cerrada no se toca. Los compromisos viven en la visita que los crea; su estado se
+// revisa en la visita siguiente a la tienda (revisiones), así nunca se edita una semana cerrada.
+const VIS_MOTIVOS_NO=['Urgencia en otra tienda','Reunión o formación','Tienda sin responsable ese día','No dio tiempo en la ruta','Otro motivo'];
+const VIS_RESPONSABLES={tienda:'Tienda',coordinacion:'Coordinación',direccion:'Dirección',central:'Central',otro:'Otro departamento'};
+const VIS_PIDE={direccion:'Dirección',tienda:'Una tienda',central:'Central',otro:'Otro'};
+const VIS_COMP_ESTADOS={abierto:'Abierto',cumplido:'Cumplido',no_cumplido:'No cumplido'};
+function _visBalance(cal){
+ const vs=(cal&&cal.visitas)||[];
+ // Las descartadas (canceladas al planificar o durante la semana) no cuentan como previstas.
+ const previstas=vs.filter(v=>!v.noPlanificada&&v.estado!=='propuesta'&&v.estado!=='descartada');
+ const n=f=>previstas.filter(f).length;
+ const realizadas=n(v=>v.estado==='realizada');
+ return {previstas:previstas.length,realizadas,noRealizadas:n(v=>v.estado==='no_realizada'),aplazadas:n(v=>v.estado==='aplazada'),
+  descartadas:vs.filter(v=>!v.noPlanificada&&v.estado==='descartada').length,pendientes:n(v=>v.estado==='confirmada'),
+  noPlanificadas:vs.filter(v=>v.noPlanificada&&v.estado==='realizada').length,
+  sinConfirmar:vs.filter(v=>v.estado==='propuesta').length,
+  cumplimiento:previstas.length?Math.round(realizadas/previstas.length*1000)/10:null};
+}
+function _visMotivoNo(d){
+ const lista=String(d&&d.motivo||'');
+ if(!VIS_MOTIVOS_NO.includes(lista)) throw new Error('Elige el motivo de la lista.');
+ const extra=_visTextoPermitido(d.texto||'');
+ if(lista==='Otro motivo'&&!extra) throw new Error('Con «Otro motivo», explica cuál.');
+ return lista+(extra?': '+extra:'');
+}
+// decisiones: {idVisita:{estado:'no_realizada'|'aplazada', motivo, texto, recuperar}} para cada
+// visita confirmada que no se marcó como realizada. Las recomendaciones sin confirmar no cuentan.
+function visCerrarSemana(cal,decisiones,permiso,quien,ahora){
+ _visEditable(cal,permiso);
+ let c=cal;
+ for(const v of cal.visitas.filter(x=>x.estado==='confirmada')){
+  const d=(decisiones||{})[v.id];
+  if(!d||!d.estado) throw new Error('Falta decidir qué pasó con la visita a '+v.tienda+(v.fecha?' del '+_visDiaTexto(v.fecha):'')+'.');
+  const m=_visMotivoNo(d);
+  if(d.estado==='no_realizada') c=_visCambia(c,v.id,permiso,{estado:'no_realizada',motivoCambio:m,recuperar:!!d.recuperar},'no realizada',m,quien,ahora);
+  else if(d.estado==='aplazada') c=_visCambia(c,v.id,permiso,{estado:'aplazada',fecha:null,motivoCambio:m,recuperar:true},'aplazar al cerrar',m,quien,ahora);
+  else throw new Error('Estado no válido para '+v.tienda+'.');
+ }
+ const pasan=c.visitas.filter(v=>v.estado==='aplazada'||(v.estado==='no_realizada'&&v.recuperar))
+  .map(v=>({id:v.id,tienda:v.tienda,nombre:v.nombre,prioridad:v.prioridad,motivo:v.motivoCambio||''}));
+ return {...c,cierre:{cerradoEn:ahora||new Date().toISOString(),cerradoPor:quien||'',balance:_visBalance(c),pasan}};
+}
+// Lo que la semana anterior dejó para esta y todavía no se ha validado.
+function _visPendientes(anterior,cal){
+ const pasan=(anterior&&anterior.cierre&&anterior.cierre.pasan)||[];
+ const hechas=(cal&&cal.recuperadas)||{};
+ return pasan.filter(p=>!hechas[p.id]).map(p=>({...p,semanaOrigen:anterior.semanaPropuesta}));
+}
+// fecha: día del calendario para recuperarla; null para no recuperarla.
+function visValidarPendiente(cal,p,fecha,permiso,quien,ahora){
+ _visEditable(cal,permiso);
+ const rec=cal.recuperadas||{};
+ if(rec[p.id]) throw new Error('Esa visita ya está validada.');
+ if(!fecha) return {...cal,recuperadas:{...rec,[p.id]:'no'}};
+ if(!(cal.dias||[]).includes(fecha)) throw new Error('Elige un día de la semana del calendario.');
+ const cuando=ahora||new Date().toISOString();
+ const v={id:'v_'+p.tienda+'_'+cal.semanaPropuesta+'_r'+(cal.visitas.filter(x=>x.tienda===p.tienda).length+1),tienda:p.tienda,nombre:p.nombre||p.tienda,
+  prioridad:p.prioridad||'manual',motivo:'Recuperada de la semana '+_isoWeek(p.semanaOrigen)+(p.motivo?' ('+p.motivo+')':''),datos:{},fecha,estado:'confirmada',
+  objetivo:'',resultado:'',proximoSeguimiento:null,motivoCambio:'',manual:true,recuperadaDe:p.id,
+  historial:[{accion:'recuperar',cuando,quien:quien||'',de:null,a:{fecha,estado:'confirmada'},motivo:''}]};
+ return {...cal,visitas:[...cal.visitas,v],recuperadas:{...rec,[p.id]:'si'}};
+}
+// Visita que no estaba en el calendario (se hizo o se decidió durante la semana).
+function visNoPlanificada(cal,tienda,nombre,fecha,motivo,permiso,tiendasArea,quien,ahora){
+ _visEditable(cal,permiso);
+ if(!(tiendasArea||[]).includes(tienda)) throw new Error('Solo puedes añadir tiendas de tu área.');
+ if(!(cal.dias||[]).includes(fecha)) throw new Error('Elige el día en que se hizo la visita.');
+ const m=_visMotivoObligatorio(motivo,'registrar una visita no planificada');
+ const cuando=ahora||new Date().toISOString();
+ const v={id:'v_'+tienda+'_'+cal.semanaPropuesta+'_np'+(cal.visitas.filter(x=>x.tienda===tienda).length+1),tienda,nombre:nombre||tienda,prioridad:'manual',
+  motivo:'No planificada: '+m,datos:{},fecha,estado:'confirmada',objetivo:'',resultado:'',proximoSeguimiento:null,motivoCambio:m,manual:true,noPlanificada:true,
+  historial:[{accion:'no planificada',cuando,quien:quien||'',de:null,a:{fecha,estado:'confirmada'},motivo:m}]};
+ return {...cal,visitas:[...cal.visitas,v]};
+}
+// Ficha de la visita: la marca como realizada con lo visto, sus compromisos y la revisión de
+// los compromisos anteriores de la tienda. ficha: {objetivo, observado, compromisos:[{texto,
+// responsable,revision}], revisiones:{idCompromiso:estado}, proximo, cifras}
+function visFicha(cal,id,ficha,permiso,quien,ahora){
+ const f=ficha||{};
+ const obs=_visTextoPermitido(f.observado);
+ if(!obs) throw new Error('Escribe lo que has visto en la visita.');
+ if(f.proximo&&!/^\d{4}-\d{2}-\d{2}$/.test(f.proximo)) throw new Error('Fecha de próximo seguimiento no válida.');
+ const comp=(f.compromisos||[]).filter(k=>String(k.texto||'').trim()).map((k,i)=>{
+  if(!VIS_RESPONSABLES[k.responsable]) throw new Error('Indica quién se encarga de cada compromiso.');
+  if(k.revision&&!/^\d{4}-\d{2}-\d{2}$/.test(k.revision)) throw new Error('Fecha de revisión no válida.');
+  return {id:id+'_c'+(i+1),texto:_visTextoPermitido(k.texto),responsable:k.responsable,cargo:_visTextoPermitido(k.cargo||''),revision:k.revision||null};
+ });
+ const rev={};
+ for(const [k,e] of Object.entries(f.revisiones||{})) if(VIS_COMP_ESTADOS[e]&&e!=='abierto') rev[k]=e;
+ return _visCambia(cal,id,permiso,{estado:'realizada',objetivo:_visTextoPermitido(f.objetivo||''),resultado:obs,compromisos:comp,revisiones:rev,
+  proximoSeguimiento:f.proximo||null,cifras:f.cifras||null},'marcar realizada','',quien,ahora);
+}
+// Compromisos de las visitas realizadas, con su último estado (revisado en visitas posteriores).
+function _visCompromisos(calendarios,tienda){
+ const vs=(calendarios||[]).flatMap(c=>(c.visitas||[]).filter(v=>v.estado==='realizada'&&(!tienda||v.tienda===tienda)))
+  .sort((a,b)=>String(a.fecha||'').localeCompare(String(b.fecha||'')));
+ const m=new Map();
+ for(const v of vs){
+  for(const [k,e] of Object.entries(v.revisiones||{})) if(m.has(k)) m.set(k,{...m.get(k),estado:e,revisadoEl:v.fecha});
+  for(const k of v.compromisos||[]) m.set(k.id,{...k,tienda:v.tienda,origen:v.fecha,estado:'abierto'});
+ }
+ // Un compromiso de Coordinación también se cierra desde «Mis tareas» (tareasCambios).
+ const eq={hecha:'cumplido',no_se_hace:'no_cumplido',abierta:'abierto'};
+ for(const x of (calendarios||[]).flatMap(c=>c.tareasCambios||[]).sort((a,b)=>String(a.cuando).localeCompare(String(b.cuando))))
+  if(m.has(x.id)) m.set(x.id,{...m.get(x.id),estado:eq[x.estado]||'abierto'});
+ return [...m.values()];
+}
+function _visRespTxt(k){ return (VIS_RESPONSABLES[k.responsable]||'')+(k.cargo?' ('+k.cargo+')':''); }
+
+// ── Tareas del coordinador (prototipo 16/12/2026): lo que le piden y lo que surge ──
+// Se guardan en el calendario de la semana en que se crean (tareas) y sus cambios de estado en el
+// calendario que se está viendo (tareasCambios), con fecha: manda el último. Así no se edita una
+// semana cerrada y no hace falta tocar Supabase. Los compromisos de visita que dependen de
+// Coordinación entran en la misma lista.
+const VIS_TAREA_ESTADOS={abierta:'Abierta',hecha:'Hecha',no_se_hace:'No se hace'};
+function _visPermisoTareas(permiso){ if(!permiso||!permiso.editar) throw new Error('Tu rol puede consultar las tareas, pero no cambiarlas.'); }
+function visTareaNueva(cal,d,permiso,tiendasArea,quien,ahora){
+ _visPermisoTareas(permiso);
+ const texto=_visTextoPermitido(d&&d.texto);
+ if(!texto) throw new Error('Escribe la tarea.');
+ const origen=d.origen==='surge'?'surge':'piden';
+ if(origen==='piden'&&!VIS_PIDE[d.pide]) throw new Error('Indica quién te la pide.');
+ if(d.tienda&&!(tiendasArea||[]).includes(d.tienda)) throw new Error('Solo tiendas de tu área, o «General».');
+ if(d.limite&&!/^\d{4}-\d{2}-\d{2}$/.test(d.limite)) throw new Error('Fecha límite no válida.');
+ const resp=d.responsable||'coordinacion';
+ if(!VIS_RESPONSABLES[resp]) throw new Error('Responsable no válido.');
+ const cuando=ahora||new Date().toISOString(), n=((cal.tareas||[]).length+1);
+ const tarea={id:'t_'+cal.semanaPropuesta+'_'+n+'_'+cuando.slice(11,19).replace(/:/g,''),texto,origen,pide:origen==='piden'?d.pide:null,tienda:d.tienda||null,
+  limite:d.limite||null,responsable:resp,cargo:_visTextoPermitido(d.cargo||''),creada:cuando,quien:quien||''};
+ return {...cal,tareas:[...(cal.tareas||[]),tarea]};
+}
+// id: de una tarea o de un compromiso de visita. estado: hecha | no_se_hace | abierta.
+function visTareaEstado(cal,id,estado,permiso,quien,ahora){
+ _visPermisoTareas(permiso);
+ if(!VIS_TAREA_ESTADOS[estado]) throw new Error('Estado no válido.');
+ return {...cal,tareasCambios:[...(cal.tareasCambios||[]),{id,estado,cuando:ahora||new Date().toISOString(),quien:quien||''}]};
+}
+// Lista única: tareas + compromisos de visita a cargo de Coordinación, con su último estado.
+function _visTareas(calendarios){
+ const cals=calendarios||[];
+ const cambios=cals.flatMap(c=>c.tareasCambios||[]).sort((a,b)=>String(a.cuando).localeCompare(String(b.cuando)));
+ const ult=new Map(); for(const x of cambios) ult.set(x.id,x);
+ const tareas=cals.flatMap(c=>c.tareas||[]).map(x=>({...x,tipo:'tarea',estado:'abierta'}));
+ const comp=_visCompromisos(cals).filter(k=>k.responsable==='coordinacion').map(k=>({id:k.id,texto:k.texto,tipo:'compromiso',origen:'visita',tienda:k.tienda,
+  limite:k.revision||null,responsable:k.responsable,cargo:k.cargo||'',creada:k.origen,estado:k.estado==='cumplido'?'hecha':k.estado==='no_cumplido'?'no_se_hace':'abierta'}));
+ return [...tareas,...comp].map(x=>{ const c=ult.get(x.id); return c?{...x,estado:c.estado,cerradaEl:c.cuando}:x; });
+}
+function _visTareasOrden(lista,hoy){
+ const venc=x=>x.estado==='abierta'&&x.limite&&x.limite<hoy;
+ return lista.slice().sort((a,b)=>(venc(b)-venc(a))||String(a.limite||'9999').localeCompare(String(b.limite||'9999'))||String(a.creada).localeCompare(String(b.creada)));
+}
+function _visEurTxt(v){ return v===null||v===undefined?null:_visFmtNum(Math.round(v),0)+' €'; }
+function _visCifrasTxt(c0){
+ if(!c0) return '';
+ const c={}; for(const [k,v] of Object.entries(c0)) c[k]=(v===null||v===undefined||v==='')?null:(Number.isFinite(Number(v))?Number(v):null);
+ const p=[];
+ if(c.venta!=null) p.push('Venta: '+_visEurTxt(c.venta)+(c.vsVenta!=null?', '+_visFmtPct(c.vsVenta)+' frente al año pasado':''));
+ if(c.vsTickets!=null) p.push('Clientes: '+_visFmtPct(c.vsTickets));
+ if(c.vsTicketMedio!=null) p.push('Ticket medio: '+_visFmtPct(c.vsTicketMedio));
+ if(c.vsUpt!=null) p.push('Unidades por ticket: '+_visFmtPct(c.vsUpt));
+ if(c.club!=null) p.push('Club: '+_visFmtNum(c.club,1)+' %');
+ return p.join(' · ');
+}
+// Informe para la tienda: lo visto, las cifras, lo acordado y lo que se revisó. Tono constructivo.
+function _visInformeTienda(cal,id,compromisosTienda,firma){
+ const v=(cal.visitas||[]).find(x=>x.id===id);
+ if(!v||v.estado!=='realizada') throw new Error('El informe sale cuando la visita está realizada.');
+ const L=['Buenos días, equipo.','','Resumen de la visita a '+v.tienda+' · '+v.nombre+' · '+_visDiaTexto(v.fecha)+'.',''];
+ if(v.objetivo) L.push('Objetivo de la visita: '+v.objetivo,'');
+ L.push('Lo que hemos visto:',v.resultado,'');
+ const c=_visCifrasTxt(v.cifras); if(c) L.push('Cifras de la semana anterior: '+c+'.','');
+ const revisados=(compromisosTienda||[]).filter(k=>v.revisiones&&v.revisiones[k.id]);
+ if(revisados.length){ L.push('Compromisos de la visita anterior:'); revisados.forEach(k=>L.push('· '+k.texto+' · '+VIS_COMP_ESTADOS[v.revisiones[k.id]])); L.push(''); }
+ if((v.compromisos||[]).length){ L.push('Lo que acordamos:'); v.compromisos.forEach(k=>L.push('· '+k.texto+' · '+_visRespTxt(k)+(k.revision?' · lo revisamos el '+_visFechaES(k.revision).slice(0,5):''))); L.push(''); }
+ if(v.proximoSeguimiento) L.push('Próximo seguimiento: '+_visDiaTexto(v.proximoSeguimiento)+'.','');
+ L.push('Gracias por el trabajo del equipo.','','Un saludo'+(firma?'\n'+firma:''));
+ return L.join('\n');
+}
+// Informe para el coordinador: la semana entera, lo que no se hizo y los compromisos vencidos.
+function _visInformeCoordinador(cal,compromisos,hoy,tareas){
+ const b=_visBalance(cal), vs=cal.visitas||[];
+ const L=['Visitas de la semana '+_isoWeek(cal.semanaPropuesta)+' (del '+_visFechaES(cal.semanaPropuesta).slice(0,5)+' al '+_visFechaES(_visSumaDias(cal.semanaPropuesta,5)).slice(0,5)+')'+(cal.cierre?' · cerrada':' · sin cerrar'),'',
+  'Previstas: '+b.previstas+' · realizadas: '+b.realizadas+(b.cumplimiento!==null?' ('+_visFmtNum(b.cumplimiento,1)+' %)':'')+' · no realizadas: '+b.noRealizadas+' · aplazadas: '+b.aplazadas+' · canceladas: '+b.descartadas+' · no planificadas: '+b.noPlanificadas,''];
+ const orden=vs.filter(v=>v.estado!=='propuesta').sort((a,b2)=>String(a.fecha||'9').localeCompare(String(b2.fecha||'9'))||a.tienda.localeCompare(b2.tienda));
+ if(orden.length){ L.push('Detalle:'); orden.forEach(v=>L.push('· '+v.tienda+' · '+(v.fecha?_visDiaTexto(v.fecha):'sin fecha')+' · '+(VIS_ESTADOS[v.estado]||v.estado)+(v.noPlanificada?' (no planificada)':'')+(v.motivoCambio&&v.estado!=='realizada'?' · '+v.motivoCambio:'')+((v.compromisos||[]).length?' · '+v.compromisos.length+' compromiso'+(v.compromisos.length>1?'s':''):''))); L.push(''); }
+ const abiertos=(compromisos||[]).filter(k=>k.estado==='abierto'), vencidos=abiertos.filter(k=>k.revision&&k.revision<hoy);
+ L.push('Compromisos abiertos: '+abiertos.length+(vencidos.length?' · con la fecha de revisión pasada: '+vencidos.length:''));
+ vencidos.forEach(k=>L.push('· '+k.tienda+' · '+k.texto+' · revisión '+_visFechaES(k.revision).slice(0,5)));
+ const pasan=(cal.cierre&&cal.cierre.pasan)||[];
+ if(pasan.length) L.push('','Pasan a la semana siguiente para validar: '+pasan.map(p=>p.tienda).join(', ')+'.');
+ if(tareas){ const ab=_visTareasOrden(tareas.filter(x=>x.estado==='abierta'),hoy), ve=ab.filter(x=>x.limite&&x.limite<hoy);
+  L.push('','Tareas abiertas: '+ab.length+(ve.length?' · con la fecha pasada: '+ve.length:''));
+  ab.forEach(x=>L.push('· '+x.texto+(x.tienda?' · '+x.tienda:'')+(x.limite?' · para el '+_visFechaES(x.limite).slice(0,5):'')+(x.responsable!=='coordinacion'?' · '+_visRespTxt(x):''))); }
+ return L.join('\n');
+}
+// Informe para el director de retail: el balance, sin el detalle de cada visita.
+function _visInformeDirector(cal,compromisos,hoy,firma){
+ const b=_visBalance(cal);
+ const hechas=[...new Set((cal.visitas||[]).filter(v=>v.estado==='realizada').map(v=>v.tienda))].sort();
+ const abiertos=(compromisos||[]).filter(k=>k.estado==='abierto'), vencidos=abiertos.filter(k=>k.revision&&k.revision<hoy);
+ const L=['Hola,','','Te paso el cierre de visitas de la semana '+_isoWeek(cal.semanaPropuesta)+'.','',
+  '· Visitas previstas: '+b.previstas+'; realizadas: '+b.realizadas+(b.cumplimiento!==null?' ('+_visFmtNum(b.cumplimiento,1)+' % de lo previsto)':'')+'.',
+  '· Visitas no planificadas: '+b.noPlanificadas+'.',
+  '· No realizadas: '+b.noRealizadas+'; aplazadas: '+b.aplazadas+'; canceladas: '+b.descartadas+(((cal.cierre&&cal.cierre.pasan)||[]).length?'; pasan a la semana siguiente: '+cal.cierre.pasan.length:'')+'.',
+  '· Tiendas visitadas: '+(hechas.join(', ')||'ninguna')+'.',
+  '· Compromisos abiertos con las tiendas: '+abiertos.length+(vencidos.length?', '+vencidos.length+' con la revisión pendiente':'')+'.','',
+  'Un saludo'+(firma?'\n'+firma:'')];
+ return L.join('\n');
+}
+
 function visReglasDefecto(){ _visGuardarLocal('reglas_'+(currentUserId||'sin_sesion'),{}); renderVisitas(); }
 
 function _descargarExcelMes(mes,datos){
