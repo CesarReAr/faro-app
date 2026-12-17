@@ -11980,7 +11980,10 @@ async function _rtFamiliasCargar(id,mes){
 // tienda: ánimo si venía mal y mejora; motivación sin dramatizar si venía bien y cae, o si sigue
 // por debajo. Sin superlativos y con las cifras antes que el %. Con festivo o con la semana
 // todavía abierta no se hace una lectura negativa. Sin al menos 2 semanas previas, nada.
-// serie: [{pct,pctTick,dif}] (la última es la semana actual). opc: {cerrado,noComp}.
+// serie: [{pct,pctTick,dif}] (la última es el periodo actual). opc: {cerrado,noComp,unidad}.
+// 17/12/2026 (coordinación): también por día (el mismo día de las semanas anteriores) y por
+// mes (los meses anteriores): opc.unidad = _rtUnidadTendencia('dia',fecha) o ('mes').
+// Sin unidad, semanas, con los mismos textos de siempre.
 function _rtLecturaTendencia(serie,opc){
  const o=opc||{}, s=(serie||[]).filter(Boolean);
  if(s.length<3) return null;
@@ -11992,9 +11995,10 @@ function _rtLecturaTendencia(serie,opc){
  const mal=racha(v=>v<0), bien=racha(v=>v>=0);
  const p=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1).replace('.',',')+' %';
  const eur=v=>fin(v)?_eur0(Math.abs(Number(v)))+' ':'';
- const sem=o.cerrado===false?'en lo que va de semana':'esta semana';
+ const u=o.unidad||_rtUnidadTendencia('semana');
+ const sem=o.cerrado===false?u.curso:u.este;
  const media=n=>prev.slice(-n).reduce((x,y)=>x+Number(y.pct),0)/n;
- const semanas=n=>n===1?'1 semana':n+' semanas';
+ const semanas=u.n;
  // Clientes: si venían por debajo y vuelven a superar al año pasado, se dice.
  const tk=s.map(x=>fin(x.pctTick)?Number(x.pctTick):null), tA=tk[tk.length-1];
  const tkMal=(()=>{ let n=0; for(let i=tk.length-2;i>=0;i--){ if(tk[i]!==null&&tk[i]<0) n++; else break; } return n; })();
@@ -12002,16 +12006,39 @@ function _rtLecturaTendencia(serie,opc){
  if(mal>=2&&a>=0) return {caso:'remonta',tono:'positivo',
   txt:'Cambio de tendencia: después de '+semanas(mal)+' por debajo del año pasado, '+sem+' '+(fin(act.dif)?'+'+eur(act.dif)+'('+p(a)+')':p(a))+'. Es el camino: ahora toca mantenerlo.'+clientes};
  if(mal>=2&&a<0&&a-media(mal)>=2) return {caso:'mejora',tono:'positivo',
-  txt:'Vamos a mejor: de '+p(media(mal))+' de media en las '+mal+' semanas anteriores a '+p(a)+' '+sem+'.'+(fin(act.dif)&&o.cerrado!==false?' Faltan '+eur(act.dif)+'para igualar al año pasado: estamos más cerca.':' Estamos más cerca.')+clientes};
+  txt:'Vamos a mejor: de '+p(media(mal))+' de media en '+u.anteriores(mal)+' a '+p(a)+' '+sem+'.'+(fin(act.dif)&&o.cerrado!==false?' Faltan '+eur(act.dif)+'para igualar al año pasado: estamos más cerca.':' Estamos más cerca.')+clientes};
  if(bien>=2&&a>=0) return {caso:'constancia',tono:'positivo',
-  txt:(bien+1)+' semanas seguidas por encima del año pasado. La constancia es lo que más cuesta: a mantenerla.'+clientes};
+  txt:u.n(bien+1)+' '+u.seguidos+' por encima del año pasado. La constancia es lo que más cuesta: a mantenerla.'+clientes};
  // Lo negativo, nunca con festivo ni con la semana a medias.
  if(o.noComp||o.cerrado===false) return null;
  if(bien>=2&&a<0) return {caso:'tropiezo',tono:'reto',
-  txt:'Semana más floja después de '+semanas(bien)+' por encima del año pasado: '+(fin(act.dif)?eur(act.dif)+'menos ('+p(a)+')':p(a))+'. El equipo ya ha demostrado que sabe hacerlo; con el foco de esta semana recuperamos el ritmo.'};
+  txt:u.flojo+' después de '+semanas(bien)+' por encima del año pasado: '+(fin(act.dif)?eur(act.dif)+'menos ('+p(a)+')':p(a))+'. El equipo ya ha demostrado que sabe hacerlo; '+u.ritmo+'.'};
  if(mal>=2&&a<0) return {caso:'sigue',tono:'reto',
-  txt:(mal+1)+' semanas por debajo del año pasado. No hace falta cambiarlo todo: una sola acción esta semana, la del foco, y el lunes miramos juntos si se nota.'};
+  txt:u.n(mal+1)+' por debajo del año pasado. No hace falta cambiarlo todo: '+u.accion+'.'};
  return null;
+}
+// Pura. Cómo se nombra el periodo en la lectura de tendencia: 'semana', 'mes' o 'dia' (con
+// su fecha: se compara con el mismo día de las semanas anteriores, «4 martes seguidos»).
+function _rtUnidadTendencia(tipo,fecha){
+ if(tipo==='mes') return {n:k=>k===1?'1 mes':k+' meses',este:'este mes',curso:'en lo que va de mes',seguidos:'seguidos',
+  anteriores:k=>'los '+k+' meses anteriores',flojo:'Mes más flojo',ritmo:'con el foco de cada semana recuperamos el ritmo',
+  accion:'una sola acción, la del foco, y a final de mes miramos juntos si se nota'};
+ // El viernes del KPIS llega como bloque (viernes y sábado juntos): se nombra fin de semana.
+ if(tipo==='finde') return {n:k=>k===1?'1 fin de semana':k+' fines de semana',este:'este fin de semana',curso:'en lo que va de fin de semana',seguidos:'seguidos',
+  anteriores:k=>'los '+k+' fines de semana anteriores',flojo:'Fin de semana más flojo',ritmo:'con el foco de la semana recuperamos el ritmo',
+  accion:'una sola acción, la del foco, y el fin de semana que viene miramos juntos si se nota'};
+ if(tipo==='dia'){
+  const dias=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  const i=fecha?new Date(String(fecha).slice(0,10)+'T12:00:00Z').getUTCDay():-1;
+  const d=dias[i]||'día', pl=(i===0||i===6)?d+'s':d;
+  const D=d.charAt(0).toUpperCase()+d.slice(1);
+  return {n:k=>k===1?'1 '+d:k+' '+pl,este:'este '+d,curso:'en lo que va de '+d,seguidos:'seguidos',
+   anteriores:k=>'los '+k+' '+pl+' anteriores',flojo:D+' más flojo',ritmo:'con el foco de la semana recuperamos el ritmo',
+   accion:'una sola acción, la del foco, y el '+d+' que viene miramos juntos si se nota'};
+ }
+ return {n:k=>k===1?'1 semana':k+' semanas',este:'esta semana',curso:'en lo que va de semana',seguidos:'seguidas',
+  anteriores:k=>'las '+k+' semanas anteriores',flojo:'Semana más floja',ritmo:'con el foco de esta semana recuperamos el ritmo',
+  accion:'una sola acción esta semana, la del foco, y el lunes miramos juntos si se nota'};
 }
 // Una semana con un festivo del calendario de FARO (aunque el día no esté marcado como no
 // comparable) no se lee en negativo: tono neutro (norma de los mensajes).
@@ -12140,8 +12167,13 @@ function rapportTiendaModelo(m){
  }
 
  const inc=m.incidencias||[];
- const lectura=(m.modo==='week'&&(m.evol||[]).length>=2)
-  ?_rtLecturaTendencia([...m.evol.map(x=>({pct:x.pct,pctTick:x.pctTick,dif:x.dif})),{pct:k.vs,pctTick:k.vsTick,dif:k.difEur}],{cerrado,noComp:k.noComp||_rtSemanaConFestivo(m.desde,m.hasta)}):null;
+ // 17/12/2026: con día o mes marcado, la lectura sale de su propia serie (m.tendencia:
+ // {previas,unidad,festivo}); en semana, de las semanas anteriores, como siempre.
+ const tz=m.tendencia||null, actual={pct:k.vs,pctTick:k.vsTick,dif:k.difEur};
+ const lectura=(tz&&(tz.previas||[]).length>=2)
+  ?_rtLecturaTendencia([...tz.previas,actual],{cerrado,noComp:!!(k.noComp||tz.festivo),unidad:_rtUnidadTendencia(tz.unidad,tz.fecha)})
+  :(m.modo==='week'&&(m.evol||[]).length>=2)
+  ?_rtLecturaTendencia([...m.evol.map(x=>({pct:x.pct,pctTick:x.pctTick,dif:x.dif})),actual],{cerrado,noComp:k.noComp||_rtSemanaConFestivo(m.desde,m.hasta)}):null;
  return {cab,resultado,nc,objetivos,filas,notaKpi,mmv,evol:m.evol||[],lectura,evolTitulo:m.modo==='month'?'Semanas del mes':'Semanas anteriores',
   bien,mejorar,foco,comerciales:(typeof a18F3Rapport==='function'?a18F3Rapport(m.comerciales||null):null),incidencias:{abiertas:inc.filter(_incAbierta),resueltas:inc.filter(x=>!_incAbierta(x)),hoy:m.hoy||_dateISO(new Date())},
   promos:m.promos||[],obs:String(m.obs||'').trim(),firma:m.firma||'',modo:m.modo,familias:m.familias||null};
@@ -12351,6 +12383,36 @@ function _rapportEvolFicha(){
  if(modalMode==='month'){ const it=_modalCurrentItem(); return it&&it.isTotal?_rapportEvolDe(modalRealMonth.filter(x=>!x.isTotal)):[]; }
  return [];
 }
+// 17/12/2026 (coordinación): la lectura «Cómo venimos» sale de lo que esté marcado en la ficha.
+// Día: el mismo día de las 4 semanas anteriores. Mes (total): los 4 meses anteriores, con el
+// mismo total que Objetivos del mes y el cierre. Una semana dentro de Mes: las 4 semanas
+// anteriores. En Semana devuelve null y el rapport usa las semanas anteriores, como siempre.
+function _rapportTendenciaFicha(){
+ const it=_modalCurrentItem(), s=modalStore;
+ if(!it||!s) return null;
+ const punto=x=>{ const e=_rapportEvolDe([x])[0]; return e?{pct:e.pct,pctTick:e.pctTick,dif:e.dif}:null; };
+ if(modalMode==='day'&&it.date){
+  const por=new Map(modalRealDays.map(x=>[x.date,x]));
+  const previas=[4,3,2,1].map(n=>por.get(_planRestaDias(it.date,7*n))).filter(Boolean).map(punto).filter(Boolean);
+  const festivo=typeof RD_FESTIVOS!=='undefined'&&(RD_FESTIVOS[it.date.slice(5,7)]||[]).includes(Number(it.date.slice(8,10)));
+  const bloque=(historicalRowsCache||[]).some(r=>r.tienda===s.id&&r.fecha===it.date&&r.tipo_periodo==='bloque');
+  return {previas,unidad:bloque?'finde':'dia',fecha:it.date,festivo};
+ }
+ if(modalMode==='month'&&it.isTotal&&typeof _cierreMesDatos==='function'){
+  const [y,m]=String(it.start).slice(0,7).split('-').map(Number), ids=stores.map(x=>x.id);
+  const mesMenos=n=>{ const d=new Date(Date.UTC(y,m-1-n,1)); return d.toISOString().slice(0,7); };
+  const previas=[4,3,2,1].map(n=>{ try{ const c=_cierreMesDatos(mesMenos(n),[s.id],ids)[0]; return c&&c.d?punto({data:c.d}):null; }
+   catch(e){ _faroLog('warn','_rapportTendenciaFicha · mes',e); return null; } }).filter(Boolean);
+  return {previas,unidad:'mes'};
+ }
+ if(modalMode==='month'&&it.start){
+  const ini=getWeekBounds(it.start).start, i=modalRealWeeks.findIndex(w=>w.start===ini);
+  if(i<0) return null;
+  return {previas:_rapportEvolDe(modalRealWeeks.slice(Math.max(0,i-4),i)).map(e=>({pct:e.pct,pctTick:e.pctTick,dif:e.dif})),
+   unidad:'semana',festivo:_rtSemanaConFestivo(it.start,it.end)};
+ }
+ return null;
+}
 function modalCorreoObsCambia(v){
  modalCorreoObs=String(v||'');
  if(!modalCorreoDatos) return;
@@ -12375,7 +12437,7 @@ async function modalCorreoPreparar(copiar){
  // Si mientras tanto se ha elegido otro periodo, manda el último.
  if(turno!==modalCorreoTurno) return;
  const filas=(historicalRowsCache||[]).filter(r=>r.tienda===s.id);
- const datos={s,d,etiqueta,modo,fecha:it.date||null,desde,hasta,mes,om,evol:_rapportEvolFicha(),obs:modalCorreoObs,hoy:_dateISO(new Date()),
+ const datos={s,d,etiqueta,modo,fecha:it.date||null,desde,hasta,mes,om,evol:_rapportEvolFicha(),tendencia:_rapportTendenciaFicha(),obs:modalCorreoObs,hoy:_dateISO(new Date()),
   estado:_correoFichaEstado(filas,desde,hasta),objetivo,promos:_correoFichaPromos(s.id,desde,hasta),firma:currentUser||'',
   focoTienda,focoPlan,familias,comerciales:a18Com||null,incidencias:(typeof _incDelPeriodo==='function'?_incDelPeriodo(incidencias,[s.id],desde,hasta,'tienda',(latestHistoryDate&&hasta>=latestHistoryDate)?_dateISO(new Date()):null):[]),mmv:_mmvFichaDatos(s.id,d,_modalMesDe(it),modo,hasta),club:_clubPenetracion(s.id,hasta,typeof fidDatos!=='undefined'?fidDatos:[])};
  modalCorreoDatos=datos;
