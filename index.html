@@ -1568,6 +1568,10 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
      <span style="color:var(--ink-faint)">Si la carga de ficheros la hace otra persona, tú solo consultas: los datos de tus tiendas te llegan igual.</span>
     </div>
    </details>
+   <div class="st">Entradas del contador (una vez por semana)</div>
+   <div style="font-size:12px;color:var(--ink-mid);line-height:1.6;margin-bottom:8px">El fichero de entradas de la semana pasada (de lunes a sábado), mejor en modo comparativo para que traiga el año pasado. FARO calcula la conversión con sus propios tickets de esos días.</div>
+   <label class="btn btn-g" style="font-size:11px;padding:7px 12px;cursor:pointer;display:inline-block">Subir entradas de la semana<input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden onchange="entLeer(this)"></label>
+   <div id="entPanel"></div>
    <div class="st">Subir archivo</div>
    <label class="upzone" for="fileInput">
     <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.tsv,.txt,.pptx,.ppt,.docx,.doc,.pdf" onchange="handleFile(this)">
@@ -19868,6 +19872,150 @@ function _soloTiendasDelArea(rows){
  return rows.filter(r=>mias.has(r&&r.tienda));
 }
 
+// ─── ENTRADAS POR PERIODO (18/12/2026, coordinación) ───
+// El contador de personas se exporta por periodo (una semana o un mes), con las entradas de
+// este año y las del año pasado, sin desglose por día. Se guarda en entradas_periodo_faro
+// (una fila por tienda y periodo) y la conversión de una semana o un mes se calcula con los
+// tickets de FARO de esos mismos días entre esas entradas. Un periodo solo cuenta si está
+// entero dentro de lo que se mira y ninguno de sus días tiene ya FollowUp (no cuenta dos veces).
+let entradasPeriodoCache=[];
+async function _entradasPeriodoCargar(){
+ if(!sb){ entradasPeriodoCache=[]; return; }
+ try{
+  const r=await sb.from('entradas_periodo_faro').select('tienda,desde,hasta,entradas,entradas_ly,archivo_nombre,created_at').order('desde',{ascending:true});
+  if(r.error) throw r.error;
+  entradasPeriodoCache=r.data||[];
+ }catch(e){ entradasPeriodoCache=[]; _faroLog('info','entradas por periodo: tabla no disponible',e); }
+}
+function _entISO(f,n){ const d=new Date(f+'T12:00:00'); d.setDate(d.getDate()+n); return _dateISO(d); }
+function _entradasPeriodoPares(storeId,rawRows,days,ly,conFollow){
+ const per=(entradasPeriodoCache||[]).filter(p=>p&&p.tienda===storeId);
+ if(!per.length||!(days||[]).length) return [];
+ const fin=new Map();
+ for(const r of rawRows||[]) if(r&&r.tienda===storeId){ const f=_fechasDeFila(r).at(-1); if(f&&(!fin.has(r.fecha)||f>fin.get(r.fecha))) fin.set(r.fecha,f); }
+ const filas=days.map(d=>({d,ini:d.fecha,fin:fin.get(d.fecha)||d.fecha}));
+ const cubiertos=new Set();
+ for(const x of filas) for(let f=x.ini;f<=x.fin;f=_entISO(f,1)) cubiertos.add(f);
+ const out=[];
+ for(const p of per){
+  const ent=Number(ly?p.entradas_ly:p.entradas);
+  if(!p.desde||!p.hasta||p.hasta<p.desde||!(ent>0)) continue;
+  let ok=true;
+  for(let f=p.desde;f<=p.hasta&&ok;f=_entISO(f,1)){
+   if(conFollow&&conFollow.has(f)) ok=false;
+   else if(!cubiertos.has(f)&&new Date(f+'T12:00:00').getDay()!==0) ok=false;
+  }
+  if(!ok) continue;
+  const dentro=filas.filter(x=>x.ini<=p.hasta&&x.fin>=p.desde);
+  if(!dentro.length||dentro.some(x=>x.ini<p.desde||x.fin>p.hasta)) continue;
+  const t=dentro.map(x=>x.d[ly?'tickets_ly':'tickets']);
+  if(t.some(v=>!_historyValid(v))) continue;
+  const tick=t.reduce((a,v)=>a+Number(v),0);
+  if(!(tick>0)||tick>ent) continue;
+  out.push({tick,ent,periodo:true});
+ }
+ return out;
+}
+// Lee el fichero del contador. Dos formatos: el comparativo (Tienda, «Entradas 1» = año
+// pasado, «Entradas 2» = este año) y el simple (Fecha «AAAA-MM-DD AAAA-MM-DD», ID Tienda,
+// Entradas). Devuelve las tiendas con sus entradas y, si el fichero lo trae, el periodo. Pura.
+function _entradasLeerTabla(rows){
+ const n=v=>String(v??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+ const num=v=>{ if(v===null||v===undefined||v==='') return null; const x=Number(String(v).replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')); return Number.isFinite(x)?x:null; };
+ const hi=(rows||[]).findIndex(r=>(r||[]).some(c=>/^entradas( [12])?$/.test(n(c))));
+ if(hi<0) return {ok:false,error:'No se encuentra la columna «Entradas».'};
+ const h=rows[hi].map(n), col=(...ks)=>h.findIndex(x=>ks.includes(x));
+ const cT=col('id tienda'), cN=col('tienda','tiendas'), cF=col('fecha'), c1=col('entradas 1'), c2=col('entradas 2'), cE=col('entradas');
+ const comparativo=c1>=0&&c2>=0;
+ if(!comparativo&&cE<0) return {ok:false,error:'Faltan las columnas de entradas.'};
+ if(cT<0&&cN<0) return {ok:false,error:'No se encuentra la columna de la tienda.'};
+ const filas=[], fechas=new Set();
+ for(const r of rows.slice(hi+1)){
+  if(!r||!r.some(c=>c!==null&&c!=='')) continue;
+  let id=cT>=0?num(r[cT]):null;
+  if(id===null&&cN>=0){ const m=String(r[cN]??'').match(/TIENDA\s*(\d{1,3})/i); id=m?Number(m[1]):null; }
+  if(id===null) continue;
+  const tienda='T'+String(Math.round(id)).padStart(2,'0');
+  const e=num(comparativo?r[c2]:r[cE]), eLY=comparativo?num(r[c1]):null;
+  if(cF>=0&&r[cF]) fechas.add(String(r[cF]).trim());
+  filas.push({tienda,entradas:e!==null&&e>0?Math.round(e):null,entradasLY:eLY!==null&&eLY>0?Math.round(eLY):null});
+ }
+ if(!filas.length) return {ok:false,error:'El fichero no trae ninguna tienda.'};
+ let periodo=null;
+ if(fechas.size===1){ const m=[...fechas][0].match(/(\d{4}-\d{2}-\d{2})(?:\D+(\d{4}-\d{2}-\d{2}))?/); if(m) periodo={desde:m[1],hasta:m[2]||m[1]}; }
+ return {ok:true,comparativo,filas,periodo,variasFechas:fechas.size>1};
+}
+// La semana pasada, de lunes a sábado: lo que se sube cada semana.
+function _entradasSemanaPasada(hoy){
+ const d=new Date((hoy||_dateISO(new Date()))+'T12:00:00'), dw=(d.getDay()+6)%7;
+ d.setDate(d.getDate()-dw-7); const lunes=_dateISO(d);
+ return {desde:lunes,hasta:_entISO(lunes,5)};
+}
+let entradasLectura=null;
+async function entLeer(input){
+ const file=input&&input.files&&input.files[0], el=document.getElementById('entPanel');
+ if(!file||!el) return;
+ const lec=await FaroFileReader.readFile(file,window.XLSX);
+ input.value='';
+ const t=lec.ok?_entradasLeerTabla(lec.rows||[]):{ok:false,error:lec.error||'No se ha podido leer el fichero.'};
+ if(!t.ok){ entradasLectura=null; el.innerHTML='<div class="nota" style="color:var(--red,#b91c1c)">'+psEsc(t.error)+'</div>'; return; }
+ if(t.variasFechas){ entradasLectura=null; el.innerHTML='<div class="nota" style="color:var(--red,#b91c1c)">El fichero trae varios periodos. Exporta un solo periodo (una semana) por fichero.</div>'; return; }
+ const mias=new Set((stores||[]).map(x=>x.id));
+ entradasLectura={...t,archivo:file.name,filas:t.filas.filter(f=>mias.has(f.tienda))};
+ const p=t.periodo||_entradasSemanaPasada();
+ el.innerHTML='<div style="margin:8px 0;font-size:12px">'+psEsc(file.name)+' · '+entradasLectura.filas.length+' tiendas tuyas'
+  +(t.comparativo?' · columna «1» = año pasado, «2» = este año':' · sin año pasado')+'</div>'
+  +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px">Periodo de las entradas: del <input type="date" id="entDesde" value="'+p.desde+'" onchange="entPintar()"> al <input type="date" id="entHasta" value="'+p.hasta+'" onchange="entPintar()">'
+  +(t.periodo?' <span style="color:var(--ink-faint)">(lo trae el fichero)</span>':' <span style="color:var(--ink-faint)">(el fichero no trae fechas: comprueba que es la semana que exportaste)</span>')+'</div>'
+  +'<div id="entTabla"></div>';
+ entPintar();
+}
+// Vista previa: tickets de FARO de esos días y la conversión que saldría.
+function _entradasPrevia(lect,desde,hasta,filasHist){
+ const filas=(filasHist||[]).filter(r=>r.fecha>=desde&&r.fecha<=hasta);
+ const cons=filas.length?consolidateHistoryRows(filas):new Map();
+ return lect.filas.map(f=>{ const d=cons.get(f.tienda)||null, sin=(TREND_NO_APLICA[f.tienda]||[]).includes('conversion');
+  const t=d&&_historyValid(d.tick)?Number(d.tick):null, tl=d&&_historyValid(d.tickLY)?Number(d.tickLY):null;
+  const c=(t!==null&&f.entradas)?t/f.entradas*100:null, cl=(tl!==null&&f.entradasLY)?tl/f.entradasLY*100:null;
+  // El año pasado solo si su conversión es creíble: un periodo de 2025 con otros días (3 en vez
+  // de 4) da conversiones del 87 %. Más de 15 puntos de diferencia o más del 100 %: no se guarda.
+  const lyOk=cl!==null&&cl<=100&&(c===null||Math.abs(cl-c)<=15);
+  const aviso=sin?'sin contador en FARO':(c!==null&&c>100?'más tickets que entradas: revisa el periodo':(t===null?'sin tickets en FARO esos días'
+   :((f.entradasLY&&!lyOk)?'el año pasado no cuadra (¿otros días?): se guarda solo este año':'')));
+  return {...f,tick:t,tickLY:tl,conv:c,convLY:lyOk?cl:null,lyOk,aviso,guardar:!!f.entradas&&!sin&&!(c!==null&&c>100)};
+ });
+}
+function entPintar(){
+ const el=document.getElementById('entTabla'); if(!el||!entradasLectura) return;
+ const desde=document.getElementById('entDesde')?.value, hasta=document.getElementById('entHasta')?.value;
+ if(!desde||!hasta||hasta<desde){ el.innerHTML='<div class="nota">Revisa las fechas del periodo.</div>'; return; }
+ if(_entISO(desde,31)<=hasta){ el.innerHTML='<div class="nota">El periodo no puede pasar de 31 días.</div>'; return; }
+ const pv=_entradasPrevia(entradasLectura,desde,hasta,historicalRowsCache);
+ const p1=v=>v===null?'—':v.toFixed(1).replace('.',',')+' %';
+ const ok=pv.filter(x=>x.guardar).length;
+ el.innerHTML='<table class="dtable" style="margin-top:8px;font-size:12px"><tr><th>Tienda</th><th>Entradas</th><th>Año pasado</th><th>Tickets FARO</th><th>Conversión</th><th>Año pasado</th><th></th></tr>'
+  +pv.map(x=>'<tr><td>'+x.tienda+'</td><td>'+(x.entradas?_milesES(x.entradas):'—')+'</td><td>'+(x.entradasLY?_milesES(x.entradasLY):'—')+'</td><td>'+(x.tick!==null?_milesES(x.tick):'—')+'</td><td>'+p1(x.conv)+'</td><td>'+p1(x.convLY)+'</td><td style="color:var(--ink-faint)">'+psEsc(x.aviso)+'</td></tr>').join('')+'</table>'
+  +'<div style="margin-top:8px"><button class="btn" '+(ok?'':'disabled ')+'onclick="entGuardar()">Guardar entradas de '+ok+' tiendas</button></div>';
+}
+async function entGuardar(){
+ const el=document.getElementById('entTabla'); if(!entradasLectura||!sb||!el) return;
+ const desde=document.getElementById('entDesde').value, hasta=document.getElementById('entHasta').value;
+ const filas=_entradasPrevia(entradasLectura,desde,hasta,historicalRowsCache).filter(x=>x.guardar)
+  .map(x=>({tienda:x.tienda,desde,hasta,entradas:x.entradas,entradas_ly:x.lyOk?x.entradasLY:null,archivo_nombre:entradasLectura.archivo,user_id:currentUserId}));
+ if(!filas.length) return;
+ try{
+  const r=await sb.from('entradas_periodo_faro').upsert(filas,{onConflict:'tienda,desde,hasta'});
+  if(r.error) throw r.error;
+  _persistNota('Entradas del contador',{ok:true,tabla:'entradas_periodo_faro',mensaje:filas.length+' tiendas, del '+_promoResFecha(desde)+' al '+_promoResFecha(hasta)+'.'});
+  el.insertAdjacentHTML('beforeend','<div class="nota" style="color:var(--green,#15803d)">Guardadas las entradas de '+filas.length+' tiendas. La conversión de esa semana ya sale en las fichas y en los rapports.</div>');
+  entradasLectura=null;
+  await loadHistoricalState();
+ }catch(e){
+  _faroLog('warn','entGuardar',e);
+  el.insertAdjacentHTML('beforeend','<div class="nota" style="color:var(--red,#b91c1c)">No se han podido guardar: '+psEsc(e.message||String(e))+'</div>');
+ }
+}
+
 function consolidateHistoryRows(rowsInput){
  rowsInput=_soloFilasDiarias(_soloTiendasDelArea(rowsInput));
  const rows=_neutralizeCoveredBlocks(rowsInput);
@@ -19909,7 +20057,9 @@ function consolidateHistoryRows(rowsInput){
     const par=_parConversionFollowup(r,ly);
     if(par) follow.set(r.fecha,par);
    }
-   return [...follow.values()];
+   // 18/12/2026: entradas por periodo (fichero semanal del contador), solo con periodos
+   // enteros dentro de lo que se consolida y sin FollowUp en ninguno de sus días.
+   return [...follow.values(),...(typeof _entradasPeriodoPares==='function'?_entradasPeriodoPares(storeId,rows,days,ly,new Set(follow.keys())):[])];
   };
   const sumar=(arr,k)=>arr.length?arr.reduce((a,x)=>a+x[k],0):null;
   const convRows=convFilas(false);
@@ -20388,6 +20538,7 @@ async function loadHistoricalState(){
   console.info('[FARO] Histórico: '+(data||[]).length+' filas leídas de Supabase · '+rows.length+' de tus tiendas'
    +(rows.length?' · último día '+rows[rows.length-1].fecha:''));
   historicalRowsCache=rows;
+  await _entradasPeriodoCargar();
   // Las referencias LY de Marcas Verdes son mensuales y viven en una tabla separada.
   await loadMvMonthlyRefs();
 
