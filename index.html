@@ -11756,6 +11756,68 @@ function _rapportRecorrido(k,obj){
  return out;
 }
 
+// 18/12/2026 (coordinación): «Dónde se nos va la venta». Reparte en euros la diferencia con el
+// año pasado (días comparables) entre clientes (entrada y conversión, si hay contador) y ticket
+// medio (unidades por ticket y precio por unidad). Las partes suman exactamente la diferencia.
+// Es una hipótesis: dice dónde se ve la pérdida, no su causa; la causa la confirma la tienda.
+const _RT_FUGAS={
+ trafico:{titulo:'Entra menos gente',mas:'más gente entrando',mej:null,
+  hip:'hay menos paso por delante de la tienda o el escaparate no hace parar a la gente.',
+  como:'cuidar escaparate y puerta, y traer clientes: socios dormidos del Club y clientas habituales.'},
+ conv:{titulo:'Entran, pero compran menos',mas:'mejor conversión',mej:null,
+  hip:'clientes sin atender en los momentos punta o que no encuentran lo que buscan (producto agotado o poco visible).',
+  como:'atender a cada cliente que entra y revisar las roturas de lo que más se pide.'},
+ clientes:{titulo:'Vienen menos clientes',mas:'más clientes',mej:'tickets',
+  hip:'entra menos gente o se va sin comprar; sin contador de entradas no se puede separar.',
+  como:'atender a cada cliente que entra y que ninguno salga sin una propuesta.'},
+ upt:{titulo:'Cada cliente se lleva menos unidades',mas:'más unidades por ticket',mej:'upt',
+  hip:'se vende lo que el cliente viene a buscar, pero no el complemento.',
+  como:'proponer un segundo producto en cada venta.'},
+ precio:{titulo:'Se vende más barato por unidad',mas:'mejor precio por unidad',mej:null,
+  hip:'más venta con descuento o en gamas de precio más bajo.',
+  como:'recomendar la gama superior cuando encaje y contener las ofertas fuera de Club.'},
+ aov:{titulo:'Ticket medio más bajo',mas:'ticket medio más alto',mej:'aov',
+  hip:'menos unidades por cliente o venta más barata.',
+  como:'segundo producto y gama superior cuando encaje con el cliente.'}
+};
+function _rapportFugas(d,mejorarKeys){
+ const n=v=>_finite(v)?Number(v):null, p1=v=>Number(v).toFixed(1).replace('.',',')+' %';
+ const V=n(_cmp(d,'sales')), VL=n(_cmp(d,'salesLY')), T=n(_cmp(d,'tick')), TL=n(_cmp(d,'tickLY'));
+ if(V===null||!(VL>0)||!(T>0)||!(TL>0)) return null;
+ const A=V/T, AL=VL/TL, dif=V-VL, partes=[], clientes=(T-TL)*AL;
+ const eC=n(d.convEntries), eL=n(d.convEntriesLY), tC=n(d.convTick), tL=n(d.convTickLY);
+ if(eC>0&&eL>0&&tC!==null&&tL!==null){
+  const traf=TL*(eC/eL-1)*AL;
+  partes.push({key:'trafico',eur:traf,dato:_milesES(eC)+' entradas frente a '+_milesES(eL)+' en los días con contador'});
+  partes.push({key:'conv',eur:clientes-traf,dato:'conversión del '+p1(tC/eC*100)+' frente al '+p1(tL/eL*100)});
+ } else partes.push({key:'clientes',eur:clientes,dato:_rtClientes(T)+' frente a '+_milesES(TL)});
+ const U=n(d.upt), UL=n(d.uptLY), tm=T*(A-AL);
+ if(U>0&&UL>0){
+  const uds=T*(U-UL)*(AL/UL);
+  partes.push({key:'upt',eur:uds,dato:_rapportDec(U)+' frente a '+_rapportDec(UL)+' unidades por ticket'});
+  partes.push({key:'precio',eur:tm-uds,dato:_rapportEur2(A/U)+' por unidad frente a '+_rapportEur2(AL/UL)});
+ } else partes.push({key:'aov',eur:tm,dato:_rapportEur2(A)+' de ticket medio frente a '+_rapportEur2(AL)});
+ // Por debajo de 20 € o del 1 % de la venta del año pasado, no es una pista: es ruido.
+ const umbral=Math.max(20,VL*0.01), mk=new Set(mejorarKeys||[]);
+ // Menos clientes con el ticket medio subiendo (más de un 2 %): lo que falta es la compra pequeña
+ // y frecuente. Es la lectura de la «cesta del día a día» (coordinación, 18/12/2026).
+ const cesta=T<TL&&A>AL*1.02;
+ const fugas=partes.filter(x=>x.eur<=-umbral).sort((a,b)=>a.eur-b.eur).map(x=>{ let f=_RT_FUGAS[x.key];
+  if(cesta&&(x.key==='clientes'||x.key==='trafico'||x.key==='conv')) f={...f,
+   titulo:x.key==='clientes'?'Se nos va la compra del día a día':f.titulo,
+   hip:'se nos va la cesta pequeña y frecuente (básicos y primer precio): vienen menos clientes y el ticket medio sube ('+_rapportEur2(A)+' frente a '+_rapportEur2(AL)+') porque quien sigue viniendo hace compras más grandes.',
+   como:'darle motivo para volver a la compra pequeña: básicos y primer precio visibles en la entrada y en caja, y el Club como razón para repetir.'};
+  return {key:x.key,eur:x.eur,titulo:f.titulo,dato:x.dato,hip:f.hip,como:(f.mej&&mk.has(f.mej)&&!cesta)?'':f.como}; });
+ if(!fugas.length) return null;
+ const compensa=partes.filter(x=>x.eur>=umbral).sort((a,b)=>b.eur-a.eur).map(x=>({key:x.key,eur:x.eur,txt:_RT_FUGAS[x.key].mas}));
+ const perdido=-fugas.reduce((s,x)=>s+x.eur,0);
+ const cab=dif<0?'Frente al año pasado faltan '+_eur0(-dif)+'. Así se reparte la diferencia:'
+  :'La venta crece '+_eur0(dif)+', pero por el camino se quedan unos '+_eur0(perdido)+':';
+ return {dif,cab,fugas,compensa,nota:'Hipótesis a partir de los datos: dice dónde se ve la diferencia, no su causa. Confirmadla en tienda.'};
+}
+function _rtFugaLinea(x){ return x.titulo+': '+_rapportDifEur(x.eur)+' ('+x.dato+').'; }
+function _rtFugasCompensa(F){ return F.compensa.length?'Lo que compensa: '+_rapportLista(F.compensa.map(x=>x.txt+' ('+_rapportDifEur(x.eur)+')'))+'.':''; }
+
 // KPI con % frente al año pasado, del más flojo al mejor.
 function _rapportKpisOrdenados(k){
  return [['tickets','Clientes',k.vsTick],['upt','Unidades por ticket',k.vsUpt],['aov','Ticket medio',k.vsAov],['sel','Selectivo',k.sel],['mv','Marcas Verdes',k.mv]]
@@ -12174,7 +12236,8 @@ function rapportTiendaModelo(m){
   ?_rtLecturaTendencia([...tz.previas,actual],{cerrado,noComp:!!(k.noComp||tz.festivo),unidad:_rtUnidadTendencia(tz.unidad,tz.fecha)})
   :(m.modo==='week'&&(m.evol||[]).length>=2)
   ?_rtLecturaTendencia([...m.evol.map(x=>({pct:x.pct,pctTick:x.pctTick,dif:x.dif})),actual],{cerrado,noComp:k.noComp||_rtSemanaConFestivo(m.desde,m.hasta)}):null;
- return {cab,resultado,nc,objetivos,filas,notaKpi,mmv,evol:m.evol||[],lectura,evolTitulo:m.modo==='month'?'Semanas del mes':'Semanas anteriores',
+ const fugas=_rapportFugas(d,mejorar.map(x=>x.key));
+ return {cab,resultado,nc,objetivos,filas,notaKpi,mmv,evol:m.evol||[],lectura,fugas,evolTitulo:m.modo==='month'?'Semanas del mes':'Semanas anteriores',
   bien,mejorar,foco,comerciales:(typeof a18F3Rapport==='function'?a18F3Rapport(m.comerciales||null):null),incidencias:{abiertas:inc.filter(_incAbierta),resueltas:inc.filter(x=>!_incAbierta(x)),hoy:m.hoy||_dateISO(new Date())},
   promos:m.promos||[],obs:String(m.obs||'').trim(),firma:m.firma||'',modo:m.modo,familias:m.familias||null};
 }
@@ -12218,6 +12281,11 @@ function _correoFichaHtml(m){
  }
  if(r.bien.length) html+=h('LO QUE ESTÁ FUNCIONANDO')+ul(r.bien.map(x=>gsEsc(x.txt)));
  if(r.lectura&&r.lectura.tono==='reto') html+=h('CÓMO VENIMOS')+p(gsEsc(r.lectura.txt));
+ const Fg=r.fugas;
+ if(Fg) html+=h('DÓNDE SE NOS VA LA VENTA')+p(gsEsc(Fg.cab))
+  +'<ul style="margin:0 0 8px;padding-left:22px;font:14px/1.5 '+F+';'+TX+'">'
+  +Fg.fugas.map(x=>'<li style="margin-bottom:4px"><b>'+gsEsc(x.titulo)+':</b> '+c('#b91c1c',gsEsc(_rapportDifEur(x.eur)))+' ('+gsEsc(x.dato)+').<br><i>Hipótesis:</i> '+gsEsc(x.hip)+(x.como?'<br><b><font color="#1e40af"><span style="color:#1e40af">Qué hacer:</span></font></b> '+gsEsc(_rapportMayus(x.como)):'')+'</li>').join('')+'</ul>'
+  +(Fg.compensa.length?p(verde(gsEsc(_rtFugasCompensa(Fg)))):'')+'<p style="'+NOTA+'">'+gsEsc(Fg.nota)+'</p>';
  if(r.mejorar.length) html+=h('LO QUE TENEMOS QUE MEJORAR')
   +'<ol style="margin:0 0 8px;padding-left:22px;font:14px/1.5 '+F+';'+TX+'">'
   +r.mejorar.map(x=>'<li style="margin-bottom:4px">'+gsEsc(x.txt)+(x.como?'<br><b><font color="#1e40af"><span style="color:#1e40af">Qué hacer:</span></font></b> '+gsEsc(_rapportMayus(x.como)):'')+'</li>').join('')+'</ol>';
@@ -12252,6 +12320,8 @@ function _correoFichaWhatsapp(m){
  const bien=r.bien.slice(0,3), mej=r.mejorar.slice(0,3);
  if(bien.length){ L.push('','*Lo que va bien*'); bien.forEach(x=>L.push('- '+_rtPrimera(x.txt))); }
  if(r.lectura&&r.lectura.tono==='reto') L.push('',r.lectura.txt);
+ // En WhatsApp, solo la fuga principal y en una línea: el mensaje tiene que seguir siendo breve.
+ if(r.fugas){ const x=r.fugas.fugas[0]; L.push('','*Dónde se nos va la venta:* '+_rtFugaLinea(x)+' Hipótesis: '+x.hip); }
  if(mej.length){ L.push('','*Lo que tenemos que mejorar*'); mej.forEach((x,i)=>L.push((i+1)+'. '+x.txt+(x.como?' Qué hacer: '+_rapportMayus(_rtPrimera(x.como)):''))); }
  const f=r.foco;
  if(f){
@@ -12334,6 +12404,7 @@ function _rapportTiendaA4Html(r){
   +(Fa.frenos.length?'<p><b>Lo que falta</b></p><ul>'+Fa.frenos.map(x=>'<li>'+e(_rtFamiliaTxt(x))+'</li>').join('')+'</ul>':'<p>Ninguna familia por debajo del año pasado.</p>')));
  if(r.promos.length) a+=sec('Campañas','<ul>'+r.promos.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>');
  if(r.lectura&&r.lectura.tono==='reto') bb+=sec('Cómo venimos','<p>'+e(r.lectura.txt)+'</p>');
+ if(r.fugas) bb+=sec('Dónde se nos va la venta','<p>'+e(r.fugas.cab)+'</p><ul>'+r.fugas.fugas.map(x=>'<li><b>'+e(x.titulo)+':</b> <span style="color:#b91c1c;font-weight:700">'+e(_rapportDifEur(x.eur))+'</span> ('+e(x.dato)+').<br><i>Hipótesis:</i> '+e(x.hip)+(x.como?'<br><span class="q">Qué hacer:</span> '+e(_rapportMayus(x.como)):'')+'</li>').join('')+'</ul>'+(r.fugas.compensa.length?'<p style="color:#15803d;font-weight:700">'+e(_rtFugasCompensa(r.fugas))+'</p>':'')+'<p style="font-size:11px;color:#64748b">'+e(r.fugas.nota)+'</p>');
  if(r.mejorar.length) bb+=sec('Lo que tenemos que mejorar','<ol>'+r.mejorar.map(x=>'<li>'+e(x.txt)+(x.como?'<br><span class="q">Qué hacer:</span> '+e(_rapportMayus(x.como)):'')+'</li>').join('')+'</ol>');
  // Primero lo que funciona (izquierda) y después lo que hay que mejorar: el tono de coordinación.
  if(a||bb) h+='<div class="rt-2"><div>'+a+'</div><div>'+bb+'</div></div>';
