@@ -11345,6 +11345,21 @@ function setModalPeriod(idx){
  if(typeof avFichaRender==='function'&&avVistaFicha==='visual'){ avMesFicha=null; avFichaRender(); }
 }
 
+// 18/12/2026 (coordinación): días fuera del % de la ficha, en corto: «7 y 8/12 (cerrada)».
+// El bloque del KPIS (lunes y martes juntos) cuenta todos sus días. Pura salvo la caché.
+function _modalNoCompTxt(w,storeId,filas){
+ const nc=(w&&!w.noComparable&&w.noComparables)||[];
+ if(!nc.length) return '';
+ const corto={cy_cerrado:'cerrada',ly_cerrado:'cerrada el año pasado',cy_parcial:'apertura parcial',ly_parcial:'apertura parcial el año pasado'};
+ const dias=new Set();
+ for(const x of nc){ if(!x.fecha) continue;
+  const b=(filas||[]).find(r=>r&&r.tienda===storeId&&r.fecha===x.fecha&&r.tipo_periodo==='bloque');
+  (b?_fechasDeFila(b):[x.fecha]).forEach(f=>dias.add(f)); }
+ const l=[...dias].sort(), meses=new Set(l.map(f=>f.slice(5,7)));
+ const txt=meses.size===1?_rapportLista(l.map(f=>String(Number(f.slice(8,10)))))+'/'+l[0].slice(5,7):_rapportLista(l.map(f=>f.slice(8,10)+'/'+f.slice(5,7)));
+ const mot=[...new Set(nc.map(x=>_comparabilidadValor(x.comparabilidad)))];
+ return 'sin el '+txt+' ('+(mot.length===1?(corto[mot[0]]||_etiquetaComparabilidad(mot[0]).toLowerCase()):'días marcados')+')';
+}
 function renderModalKpis(){
  renderModalIncidencias();
  const el=document.getElementById('mkgrid');
@@ -11353,12 +11368,17 @@ function renderModalKpis(){
  if(!w){ el.innerHTML='<div style="color:var(--ink-faint)">Sin datos.</div>'; return; }
  // Diferencia frente a LY sin días no comparables; el detalle CY/LY enseña el dato real.
  const salesDiff=(_finite(_cmp(w,'sales'))&&_finite(_cmp(w,'salesLY'))) ? Number(_cmp(w,'sales'))-Number(_cmp(w,'salesLY')) : null;
+ // Con días fuera del %, el detalle dice de dónde sale la cifra grande y enseña el total real.
+ const ncTxt=_modalNoCompTxt(w,modalStore.id,historicalRowsCache);
+ const realDiff=(_finite(w.sales)&&_finite(w.salesLY))?Number(w.sales)-Number(w.salesLY):null;
  const defs=[
   {label:'Ventas vs LY',value:w.vsEur,fmt:v=>v==null?'—':fmt(v),tone:'var',
-   detail:salesDiff==null?_modalCurrentLabel():`${salesDiff>=0?'+':''}${_eur0(salesDiff)} vs LY`},
+   detail:(ncTxt&&realDiff!==null)?`En total ${realDiff>=0?'+':''}${_eur0(realDiff)}${_finite(w.vsEurReal)?' ('+fmt(w.vsEurReal)+')':''}`
+    :(salesDiff==null?_modalCurrentLabel():`${salesDiff>=0?'+':''}${_eur0(salesDiff)} vs LY`)},
   // 18/12/2026: en euros enteros, como en los rapports; con céntimos no cabía en la casilla.
   {label:'Diferencia €',value:salesDiff,fmt:v=>v==null?'—':`${Number(v)>=0?'+':''}${_eur0(v)}`,tone:'var',
-   detail:(_finite(w.sales)&&_finite(w.salesLY))?`${_eur0(w.sales)} CY · ${_eur0(w.salesLY)} LY`:_modalCurrentLabel()},
+   detail:(ncTxt&&_finite(_cmp(w,'sales'))&&_finite(_cmp(w,'salesLY')))?`${_eur0(_cmp(w,'sales'))} frente a ${_eur0(_cmp(w,'salesLY'))} ${ncTxt}`
+    :((_finite(w.sales)&&_finite(w.salesLY))?`${_eur0(w.sales)} CY · ${_eur0(w.salesLY)} LY`:_modalCurrentLabel())},
   {label:'Tickets vs LY',value:w.vsTick,fmt:v=>v==null?'—':fmt(v),tone:'var'},
   {label:'AOV',value:(w.aov!=null&&w.aovLY!=null)?_pct(w.aov,w.aovLY):null,fmt:v=>w.aov==null?'—':valOrDash(w.aov,2,'€'),tone:'var',detail:w.aovLY==null?'LY pendiente':`LY ${valOrDash(w.aovLY,2,'€')} · ${fmt(_pct(w.aov,w.aovLY))}`},
   {label:'UPT',value:(w.upt!=null&&w.uptLY!=null)?_pct(w.upt,w.uptLY):null,fmt:v=>w.upt==null?'—':valOrDash(w.upt,2),tone:'var',detail:w.uptLY==null?'LY pendiente':`LY ${valOrDash(w.uptLY,2)} · ${fmt(_pct(w.upt,w.uptLY))}`},
