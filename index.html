@@ -898,6 +898,8 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .fi .mkl{font-size:12.5px;text-transform:none;letter-spacing:0;color:var(--ink-soft);margin-bottom:4px}
 .fi .mkv{font-size:22px;letter-spacing:-.3px;font-variant-numeric:tabular-nums;line-height:1.15}
 .fi .mkc:nth-child(-n+2) .mkv{font-size:26px;white-space:nowrap}
+/* 18/12/2026: una cifra larga (+12.345 €) no invade la casilla de al lado. */
+.fi .mkc:nth-child(-n+2) .mkv.mkv-largo{font-size:20px}
 .fi .mkd{font-size:12px;line-height:1.4;margin-top:4px}
 .fi .chart-wrap{background:none;padding:0;margin-bottom:10px}
 .fi .chart-title{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600}
@@ -11353,9 +11355,10 @@ function renderModalKpis(){
  const salesDiff=(_finite(_cmp(w,'sales'))&&_finite(_cmp(w,'salesLY'))) ? Number(_cmp(w,'sales'))-Number(_cmp(w,'salesLY')) : null;
  const defs=[
   {label:'Ventas vs LY',value:w.vsEur,fmt:v=>v==null?'—':fmt(v),tone:'var',
-   detail:salesDiff==null?_modalCurrentLabel():`${salesDiff>=0?'+':''}${_eur2ES(salesDiff)} vs LY`},
-  {label:'Diferencia €',value:salesDiff,fmt:v=>v==null?'—':`${Number(v)>=0?'+':''}${_eur2ES(v)}`,tone:'var',
-   detail:(_finite(w.sales)&&_finite(w.salesLY))?`${_eur2ES(w.sales)} CY · ${_eur2ES(w.salesLY)} LY`:_modalCurrentLabel()},
+   detail:salesDiff==null?_modalCurrentLabel():`${salesDiff>=0?'+':''}${_eur0(salesDiff)} vs LY`},
+  // 18/12/2026: en euros enteros, como en los rapports; con céntimos no cabía en la casilla.
+  {label:'Diferencia €',value:salesDiff,fmt:v=>v==null?'—':`${Number(v)>=0?'+':''}${_eur0(v)}`,tone:'var',
+   detail:(_finite(w.sales)&&_finite(w.salesLY))?`${_eur0(w.sales)} CY · ${_eur0(w.salesLY)} LY`:_modalCurrentLabel()},
   {label:'Tickets vs LY',value:w.vsTick,fmt:v=>v==null?'—':fmt(v),tone:'var'},
   {label:'AOV',value:(w.aov!=null&&w.aovLY!=null)?_pct(w.aov,w.aovLY):null,fmt:v=>w.aov==null?'—':valOrDash(w.aov,2,'€'),tone:'var',detail:w.aovLY==null?'LY pendiente':`LY ${valOrDash(w.aovLY,2,'€')} · ${fmt(_pct(w.aov,w.aovLY))}`},
   {label:'UPT',value:(w.upt!=null&&w.uptLY!=null)?_pct(w.upt,w.uptLY):null,fmt:v=>w.upt==null?'—':valOrDash(w.upt,2),tone:'var',detail:w.uptLY==null?'LY pendiente':`LY ${valOrDash(w.uptLY,2)} · ${fmt(_pct(w.upt,w.uptLY))}`},
@@ -11380,7 +11383,8 @@ function renderModalKpis(){
   else if(k.tone==='var' && Number.isFinite(Number(v))) col=Number(v)>=0?'var(--green)':'var(--red)';
   else if(k.tone==='club') col=Number(v)>=60?'var(--green)':'var(--red)';
   else if(k.tone==='mvprogress') col=Number(v)>=100?'var(--green)':'var(--amber)';
-  return `<div class="mkc"><div class="mkl">${k.label}</div><div class="mkv" style="color:${col}">${k.fmt(v)}</div><div class="mkd" style="color:var(--ink-faint)">${k.detail||_modalCurrentLabel()}</div></div>`;
+  const txt=String(k.fmt(v));
+  return `<div class="mkc"><div class="mkl">${k.label}</div><div class="mkv${txt.length>7?' mkv-largo':''}" style="color:${col}">${txt}</div><div class="mkd" style="color:var(--ink-faint)">${k.detail||_modalCurrentLabel()}</div></div>`;
  }).join('');
 }
 
