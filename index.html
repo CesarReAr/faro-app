@@ -1181,6 +1181,10 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
      <button class="btn" id="rapportPdfBtn" onclick="rapportPdf()">Descargar PDF</button></div>
     <div class="mout" id="rapportExecutive" style="white-space:pre-line"></div>
 
+    <div class="st" style="display:flex;align-items:center;gap:10px">Dónde intervengo hoy <span style="font-weight:400;font-size:11px;color:var(--ink-soft)">para coordinación: nombra tiendas, no va al grupo</span>
+     <button class="btn" id="rapportIntervengoBtn" onclick="rapportCopiarResumen('rapportIntervengo','rapportIntervengoBtn')" style="margin-left:auto">Copiar</button></div>
+    <div class="mout" id="rapportIntervengo" style="white-space:pre-line"></div>
+
     <div id="rapportSemanalWrap">
      <div class="st">Rapport del área: tres que van bien y tres a impulsar</div>
      <div class="mout" id="rapportSemanal" style="white-space:pre-line"></div>
@@ -12673,8 +12677,8 @@ function modalCorreoCopiarVisto(){
  return ok;
 }
 
-function rapportCopiarResumen(){
- const el=document.getElementById('rapportExecutive'), btn=document.getElementById('rapportCopiarBtn');
+function rapportCopiarResumen(elId,btnId){
+ const el=document.getElementById(elId||'rapportExecutive'), btn=document.getElementById(btnId||'rapportCopiarBtn');
  if(!el||!el.textContent) return;
  const aviso=t=>{ if(btn){ btn.textContent=t; setTimeout(()=>{ btn.textContent='Copiar'; },2500); } };
  // Si el navegador no deja copiar, se selecciona el texto para Ctrl+C: nunca un "copiado" falso.
@@ -12892,6 +12896,53 @@ function _rapportLlamaAtencion(items,focoDe){
  return L.slice(0,9);
 }
 
+// 19/12/2026 (coordinación): «Dónde intervengo hoy». Las tres tiendas que más euros pierden
+// frente al año pasado (días comparables, no el %): cuánto pierden, qué indicador lo explica
+// (el reparto de «Dónde se nos va la venta»), qué acción toca y qué se mira en el siguiente
+// corte comparable. Sin entradas fiables no se atribuye a falta de tráfico: «causa pendiente
+// de comprobar». Nombra tiendas: es para coordinación, nunca para el grupo. Pura.
+function _rapportIntervengo(enriched,periodo,ref){
+ const dias=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+ const iso=(f,n)=>{ const d=new Date(f+'T12:00:00'); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+ const dm=f=>Number(f.slice(8,10))+'/'+f.slice(5,7);
+ let corte='en el siguiente corte';
+ if(ref){
+  const dw=new Date(ref+'T12:00:00').getDay(), lunes=iso(ref,-((dw+6)%7)+7);
+  if(periodo==='ayer'){ const f=iso(ref,7); corte=dw===5?'el viernes y sábado que vienen ('+dm(f)+' y '+dm(iso(f,1))+')':'el '+dias[dw]+' que viene ('+dm(f)+')'; }
+  else if(periodo==='semana') corte='la semana que viene (del '+dm(lunes)+' al '+dm(iso(lunes,5))+')';
+  else if(periodo==='mes') corte='el acumulado del mes al cierre de la semana que viene (sábado '+dm(iso(lunes,5))+')';
+ }
+ const conDato=(enriched||[]).map(x=>({...x,k:_rapportKpis(x.d)})).filter(x=>x.k.vs!==null&&x.k.difEur!==null);
+ const items=conDato.filter(x=>x.k.difEur<0).sort((a,b)=>a.k.difEur-b.k.difEur).slice(0,3);
+ const L=['DÓNDE INTERVENGO HOY'+(typeof _periodoDescriptor==='function'?' · '+_periodoDescriptor(periodo).rango:''),
+  'Las tiendas que más euros pierden frente al año pasado, en días comparables.'];
+ if(!conDato.length) return [...L,'','Sin datos comparables con el año pasado en este periodo.'].join('\n');
+ if(!items.length) return [...L,'','Ninguna tienda está por debajo del año pasado: hoy no hay caída que atender.'].join('\n');
+ const n=v=>_finite(v)?Number(v):null;
+ items.forEach((x,i)=>{
+  const d=x.d, k=x.k, F=_rapportFugas(d,[]), f=F&&F.fugas[0];
+  const tick=n(_cmp(d,'tick')), tickLY=n(_cmp(d,'tickLY'));
+  let que, accion, mira;
+  if(!f){ que='la caída se reparte entre varios indicadores y ninguno destaca.'; accion='revisar con la encargada el día a día de la tienda.'; mira='la venta frente al año pasado.'; }
+  else if(f.key==='clientes'){
+   que='menos clientes, '+f.dato+' ('+_rapportDifEur(f.eur)+'). Causa pendiente de comprobar: sin entradas fiables no se sabe si entra menos gente o si entran y no compran.';
+   accion='contar las entradas en las horas fuertes (o revisar el contador) para saber cuál de las dos es y, mientras, atender a cada cliente con una propuesta.';
+   mira='los clientes frente al año pasado (hoy '+_milesES(tick)+' frente a '+_milesES(tickLY)+') y, si se han contado, las entradas.';
+  } else {
+   const t=_RT_FUGAS[f.key];
+   que=t.titulo.charAt(0).toLowerCase()+t.titulo.slice(1)+': '+f.dato+' ('+_rapportDifEur(f.eur)+').';
+   accion=t.como;
+   mira={trafico:'las entradas frente al año pasado',conv:'la conversión frente al año pasado',upt:'las unidades por ticket (hoy '+_rapportDec(d.upt)+', el año pasado '+_rapportDec(d.uptLY)+')',
+    precio:'el precio por unidad frente al año pasado',aov:'el ticket medio (hoy '+_rapportEur2(k.aov)+', el año pasado '+_rapportEur2(d.aovLY)+')'}[f.key]+'.';
+  }
+  L.push('',(i+1)+'. '+x.s.id+' · '+x.s.name+': '+_eur0(-k.difEur)+' por debajo del año pasado ('+fmt(k.vs)+').',
+   '   Qué lo explica: '+que,
+   '   Acción para la responsable: '+_rapportMayus(accion),
+   '   Se comprobará '+corte+': '+mira);
+ });
+ return L.join('\n');
+}
+
 // Rapport del área para coordinación y dirección: tres tiendas que van bien y tres a
 // impulsar, con el porqué, su FOCO y lo que llama la atención. Nombra a las que
 // no llegan, así que no es el mensaje para el grupo de tiendas.
@@ -12993,6 +13044,7 @@ function renderRapport(){
  document.getElementById('rapportActions').innerHTML=targets.map(x=>`<div class="rrow" style="align-items:flex-start"><div class="rl">${x.s.id}</div><div style="flex:1"><div style="font-size:12px;font-weight:700">${x.s.name}</div><div style="font-size:11px;color:var(--ink-soft);line-height:1.6">${_rapportActionsFor(x.d,x.s.id).map((a,i)=>`${i+1}. ${a}`).join('<br>')||'Mantener seguimiento.'}</div></div></div>`).join('');
  document.getElementById('rapportSemanalWrap').style.display='';
  document.getElementById('rapportSemanal').textContent=_rapportAreaSemanal(enriched,areaVs,areaTickVs,_rapportFocoDe);
+ const _ri=document.getElementById('rapportIntervengo'); if(_ri) _ri.textContent=_rapportIntervengo(enriched,currentPeriod,latestHistoryDate);
  document.getElementById('rapportPlan').textContent=`PLAN DE ACCIÓN DEL ÁREA\n${targets.map((x,i)=>`${i+1}. ${x.s.id}: ${_rapportActionsFor(x.d,x.s.id)[0]||'Mantener seguimiento y confirmar tendencia.'}`).join('\n')}\n\nCRITERIO\nMáximo tres prioridades simultáneas. Cada acción debe vincularse a un KPI y revisarse en el siguiente corte.`;
 
  const watch=new Set(); priorities.forEach(x=>x.signals.forEach(s=>watch.add(s.label)));
