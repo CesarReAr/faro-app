@@ -3851,10 +3851,11 @@ const TREND_CONFIG={
  oportunidad: {etiqueta:'Marcas de Oportunidad',campo:'ocasion_pct',      campoLY:null,         medida:'variacion', decimales:1, cambioRelevante:8,   caidaLY:null,volatilidadAlta:20,   minPeriodos:3}
 };
 
-// Reglas de negocio que anulan un KPI en una tienda concreta. Hoy solo T27,
-// cuyo contador de tráfico lleva caído desde el cierre de agosto de 2026.
+// Reglas de negocio que anulan un KPI en una tienda concreta (formato: { T27:['entradas','conversion'] }).
 // Vive aquí para que la excepción esté en un sitio y no repartida por el código.
-const TREND_NO_APLICA={ T27:['entradas','conversion'] };
+// 20/12/2026 (coordinación): T27 sale de la lista: su contador, caído desde el cierre de agosto,
+// ya funciona. En FARO no quedan entradas suyas de los meses averiados (llegaban vacías).
+const TREND_NO_APLICA={};
 
 const TREND_MAX_PERIODOS=8;
 

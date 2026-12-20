@@ -53,7 +53,7 @@ Rapport.
   y se marca como validado, pendiente o con discrepancia (`_estadoDatoManual`), sin cambiar nada.
 - Si dos usuarios suben la misma fuente el mismo día, manda la fila más reciente
   (`_recientePrimeroPorFuente`).
-- **T27 no tiene nunca entradas ni conversión** (contador averiado), aunque el fichero las traiga.
+- **Tiendas sin contador** (`TREND_NO_APLICA`): no tienen entradas ni conversión, aunque el fichero las traiga. Desde el 20/12/2026 la lista está vacía: T27 ya tiene el contador arreglado.
 - **T13 no viene en el FollowUp**: sus tickets y su UPT salen del KPIS o del Seguimiento. No tiene
   conversión.
 
