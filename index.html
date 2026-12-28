@@ -3896,6 +3896,7 @@ function _trendUltimoDiaCubierto(){
 // Una semana (lunes inicio) está cerrada cuando ya hay dato de su sábado o posterior.
 function _trendSemanaCerrada(inicio,ultimoDia){
  if(!ultimoDia) return true;
+ if(typeof calFinSemana==='function') return ultimoDia>=calFinSemana(inicio);
  const d=new Date(inicio+'T12:00:00'); d.setDate(d.getDate()+5);
  return ultimoDia>=_dateISO(d);
 }
@@ -5916,7 +5917,7 @@ function a18Evalua(o,f){
 function a18Fuentes(tienda,semana,datosSemana){
  const b=getWeekBounds(semana), sab=_dateISO(new Date(new Date(b.start+'T12:00:00').getTime()+5*864e5));
  const ids=(stores||[]).map(s=>s.id), ref=latestHistoryDate||null;
- const hasta=ref&&ref<sab?ref:sab;
+ const finT=typeof calFinSemana==='function'?calFinSemana(b.start,[tienda]):sab, hasta=ref&&ref<finT?ref:finT;
  let cob=null; try{ cob=a19a20Cobertura(historicalRowsCache||[],tienda,ids,b.start,hasta,null); }catch(e){ cob=null; }
  let palancas=null; try{ palancas=_latestWeeklyKpisForStore(tienda,sab)||null; }catch(e){ palancas=null; }
  return {id:tienda,d:datosSemana&&datosSemana.data||null,cob,completa:!!(ref&&ref>=sab),palancas,semana:{desde:b.start,hasta:sab},manual:(typeof a18F2ManualDe==='function'?a18F2ManualDe(psResultadosSemCache||[],tienda,b.start):null)};
@@ -7547,7 +7548,8 @@ function psLineasMesCierre(x){
 // abiertos: fechas ISO abiertas del mes (calendario de la tienda, sin domingos ni festivos).
 function psMmvSemana(falta,abiertos,lectura,ini){
  if(!(falta>0)||!lectura||!ini||!Array.isArray(abiertos)) return null;
- const fin=_dateISO(new Date(new Date(ini+'T12:00:00').getTime()+5*86400000));
+ // Hasta el domingo: «abiertos» ya dice si la tienda abre ese día.
+ const fin=_dateISO(new Date(new Date(ini+'T12:00:00').getTime()+6*86400000));
  const mes=lectura.slice(0,7);
  const quedan=abiertos.filter(f=>f.slice(0,7)===mes&&f>lectura).sort();
  const semana=quedan.filter(f=>f>=ini&&f<=fin);
@@ -7589,7 +7591,7 @@ function psDatosMesAcabado(tienda,semanaInicio){
  if(_dateISO(sab).slice(0,7)===mes) return null;
  const c=_cierreMesDatos(mes,[tienda],stores.map(s=>s.id))[0]||{}, d=c.d||null;
  if(!d||!_historyValid(d.sales)) return null;
- const o=omObjetivosDelMes(mes).get(tienda), hasta=_mmvVentaHasta(tienda,mes), ultimo=_mmvUltimoDiaAbierto(mes);
+ const o=omObjetivosDelMes(mes).get(tienda), hasta=_mmvVentaHasta(tienda,mes), ultimo=_mmvUltimoDiaAbierto(mes,tienda);
  const mvObj=_mvRefFor(tienda,mes+'-01'), t=mvObj>0?mmvTramoDe({...d,mvLYTarget:mvObj},mes,{ventaHasta:hasta}):null;
  return {mes,venta:Number(d.sales),ly:_historyValid(d.salesLY)?Number(d.salesLY):null,ventaObj:o?Number(o.valor_objetivo):null,
   // Con el acumulado oficial del último día el mes está completo aunque falte un día suelto.
@@ -8064,13 +8066,15 @@ function psVentaSemanaConIva(filas,factor){
    .map(x=>({fecha:x.fecha,comparabilidad:x.comparabilidad,ventas:x.ventas,sinLy:x.ly===null}))};
 }
 // Días de lunes a sábado de la semana que van después del último día con venta.
-// Los domingos no cuentan: no se abre.
-function psDiasQueFaltan(lunes,hasta){
+// El domingo solo cuenta si la tienda lo tiene marcado abierto en su calendario; un día marcado cerrado no falta.
+function psDiasQueFaltan(lunes,hasta,tienda){
  if(!lunes) return [];
  const out=[];
- for(let i=0;i<6;i++){
+ for(let i=0;i<7;i++){
   const d=new Date(lunes+'T12:00:00'); d.setDate(d.getDate()+i);
   const f=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const m=typeof calMarca==='function'?calMarca(tienda,f):null;
+  if(m==='cierra'||(i===6&&m!=='abre')) continue;
   if(!hasta||f>hasta) out.push(f);
  }
  return out;
@@ -8098,7 +8102,7 @@ function psSemanaConIva(semana){
  if(tk>0) d.aov=psRedondea(d.sales/tk,2);
  if(tkLy>0&&d.salesLY!==null) d.aovLY=psRedondea(d.salesLY/tkLy,2);
  d.ventaConIva=true; d.diasEstimadosIva=v.estimados; d.factorIva=f.factor;
- d.ventaHasta=v.hasta; d.diasNoComp=v.noComp; d.diasFaltan=psDiasQueFaltan(semana.start,v.hasta);
+ d.ventaHasta=v.hasta; d.diasNoComp=v.noComp; d.diasFaltan=psDiasQueFaltan(semana.start,v.hasta,(semana.rows[0]||{}).tienda);
  return {...semana,data:d};
 }
 
@@ -9998,7 +10002,8 @@ function a19a20Cobertura(filas,id,idsArea,desde,hasta,cubiertoHasta){
  for(const r of _soloFilasDiarias(filas||[])){
   if(!r||!r.fecha||!area.has(r.tienda)) continue;
   const fechas=_fechasAbiertasDeFila(r).filter(enRango);
-  fechas.forEach(f=>esperados.add(f));
+  // El domingo de otra tienda no es un día esperado de esta.
+  fechas.filter(f=>r.tienda===id||new Date(f+'T12:00:00').getDay()!==0||typeof calMarca!=='function'||f<CAL_DESDE||calMarca(id,f)==='abre').forEach(f=>esperados.add(f));
   if(r.tienda!==id) continue;
   const cerrado=_comparabilidadValor(r.comparabilidad)==='cy_cerrado';
   if(!_historyValid(r.ventas)&&!cerrado) continue;
@@ -10085,7 +10090,7 @@ function _a19a20Rango(periodo){
  const ref=latestHistoryDate||null;
  if(!ref) return null;
  if(periodo==='ayer') return {desde:ref,hasta:ref};
- if(periodo==='semana'){ const sem=_a19a20Semana(); if(!sem) return null; const sab=_dateISO(new Date(new Date(sem+'T12:00:00').getTime()+5*864e5)); return {desde:sem,hasta:ref<sab?ref:sab,fin:sab}; }
+ if(periodo==='semana'){ const sem=_a19a20Semana(); if(!sem) return null; const sab=typeof calFinSemana==='function'?calFinSemana(sem):_dateISO(new Date(new Date(sem+'T12:00:00').getTime()+5*864e5)); return {desde:sem,hasta:ref<sab?ref:sab,fin:sab}; }
  const ini=ref.slice(0,7)+'-01', fin=_dateISO(new Date(Number(ref.slice(0,4)),Number(ref.slice(5,7)),0,12));
  return {desde:ini,hasta:ref,fin};
 }
@@ -10895,7 +10900,7 @@ function _acumDias(storeId,rows,desde){
 
 // Días de lunes a sábado sin ninguna fila entre el primero y el último con dato.
 // Un festivo cargado (cerrado) no es un hueco; el domingo no se abre.
-function _acumHuecos(dias){
+function _acumHuecos(dias,tienda){
  if(!dias||!dias.length) return [];
  const cubiertos=new Set();
  for(const d of dias){
@@ -10905,7 +10910,8 @@ function _acumHuecos(dias){
  const huecos=[], fin=_acumFinDia(dias[dias.length-1]);
  const x=new Date(dias[0].fecha+'T12:00:00');
  for(let f=dias[0].fecha;f<=fin;x.setDate(x.getDate()+1),f=_dateISO(x)){
-  if(x.getDay()!==0&&!cubiertos.has(f)) huecos.push(f);
+  const m=typeof calMarca==='function'?calMarca(tienda,f):null;
+  if((x.getDay()!==0||m==='abre')&&m!=='cierra'&&!cubiertos.has(f)) huecos.push(f);
  }
  return huecos;
 }
@@ -10932,9 +10938,9 @@ function _acumTienda(storeId,rows,desde){
  // Un domingo con fila propia (domingo de apertura) sí es un día con dato.
  const cubiertos=new Set(dias.flatMap(function(d){ return (d.cubre&&d.cubre.length)?d.cubre:[d.fecha]; }));
  const domingosConFila=new Set(dias.filter(function(d){ return !(d.cubre&&d.cubre.length>1); }).map(function(d){ return d.fecha; }));
- const nDias=[...cubiertos].filter(function(f){ return new Date(f+'T12:00:00').getDay()!==0||domingosConFila.has(f); }).length;
+ const nDias=[...cubiertos].filter(function(f){ return new Date(f+'T12:00:00').getDay()!==0||domingosConFila.has(f)||(typeof calMarca==='function'&&calMarca(storeId,f)==='abre'); }).length;
  return {id:storeId,desde:dias[0].fecha,hasta:_acumFinDia(dias[dias.length-1]),dias:nDias,
-  huecos:_acumHuecos(dias),total:total,semanas:semanas};
+  huecos:_acumHuecos(dias,storeId),total:total,semanas:semanas};
 }
 
 // El área: suma de las tiendas (la misma agregación que las tendencias del área).
@@ -11515,7 +11521,7 @@ function _periodoDescriptor(period){
  }
  if(period==='semana'){
   const wb=getWeekBounds(ref);
-  const cub=_diasCubiertosEntre(wb.start,ref), esp=_diasAbiertosEntre(wb.start,ref);
+  const cub=_diasCubiertosEntre(wb.start,ref), esp=_diasAbiertosEntre(wb.start,ref)+(typeof calDomingosEntre==='function'?calDomingosEntre(wb.start,ref):0);
   return {
    tipo:'Rapport semanal', etiqueta:'Semana en curso',
    rango:'Semana '+_isoWeek(wb.start)+' · '+rango(wb.start,wb.end),
@@ -11526,7 +11532,7 @@ function _periodoDescriptor(period){
  if(period==='mes'){
   const mb=_monthBounds(ref);
   const mes=new Date(mb.start+'T12:00:00').toLocaleDateString('es-ES',{month:'long'});
-  const cub=_diasCubiertosEntre(mb.start,ref), esp=_diasAbiertosEntre(mb.start,ref);
+  const cub=_diasCubiertosEntre(mb.start,ref), esp=_diasAbiertosEntre(mb.start,ref)+(typeof calDomingosEntre==='function'?calDomingosEntre(mb.start,ref):0);
   return {
    tipo:'Rapport mensual', etiqueta:'Lo que llevamos de mes',
    rango:'Lo que llevamos de '+mes+' · '+rango(mb.start,ref),
@@ -11975,7 +11981,10 @@ function _clubPenetracion(storeId,hasta,filas){
  if(!mes) return null;
  const r=porMes.get(mes), ventas=Number(r.ventas), ident=Number(r.ventas_identificadas);
  const [a,m]=mes.split('-').map(Number), n=new Date(a,m,0).getDate();
- let dias=0; for(let i=1;i<=n;i++){ if(new Date(a,m-1,i,12).getDay()!==0) dias++; }
+ let dias=0; for(let i=1;i<=n;i++){
+  const c=typeof calMarca==='function'?calMarca(storeId,mes+'-'+String(i).padStart(2,'0')):null;
+  if(c==='abre'||(c!=='cierra'&&new Date(a,m-1,i,12).getDay()!==0)) dias++;
+ }
  const falta=Math.max(0,ventas*0.6-ident);
  return {mes,ventas,ident,pct:ident/ventas*100,falta,dias,alDia:dias?falta/dias:null};
 }
@@ -19318,7 +19327,7 @@ function _diasSinDatoDeTienda(filasMes,storeId,idsArea){
   if(r.tienda!==storeId) continue;
   _fechasDeFila(r).forEach(f=>suyas.add(f));
  }
- return [...area].filter(f=>!suyas.has(f)).sort();
+ return [...area].filter(f=>!suyas.has(f)&&!(typeof calMarca==='function'&&calMarca(storeId,f)==='cierra')).sort();
 }
 
 // cum: acumulado CUM ya completado · suma: consolidación de los días del mes.
@@ -19940,7 +19949,7 @@ function _etiquetaPeriodoFila(r){
 }
 // Las tiendas no abren en domingo: un bloque de jueves a domingo son tres días de venta.
 // Salvo un «Domingo de apertura» (comparabilidad domingo_abierto): ese domingo sí cuenta.
-function _fechasAbiertasDeFila(r){ const abre=r&&r.comparabilidad==='domingo_abierto'; return _fechasDeFila(r).filter(f=>abre||new Date(f+'T12:00:00').getDay()!==0); }
+function _fechasAbiertasDeFila(r){ const abre=r&&r.comparabilidad==='domingo_abierto'; return _fechasDeFila(r).filter(f=>abre||new Date(f+'T12:00:00').getDay()!==0||(typeof calMarca==='function'&&calMarca(r.tienda,f)==='abre')); }
 
 function _soloTiendasDelArea(rows){
  if(!Array.isArray(rows)) return rows;
@@ -22768,7 +22777,14 @@ async function omAbrirDesdeFichero(nombre,fechaDato){
 // objetivos diarios de FARO de sus tiendas. Sin reparto, no hay cifra por día.
 const RD_SEMANAS_FORMA=8;
 let _rdCache=new Map();
-function _rdClave(mes){ return [mes,latestHistoryDate,(rdFilas||[]).length,(calFilas||[]).length,(historicalRowsCache||[]).length,(omObjetivos||[]).length].join('|'); }
+// 28/12/2026: la clave lleva la identidad de cada lista, no solo cuántas filas tiene. Cada relectura
+// crea una lista nueva; contar filas no veía un calendario u objetivo modificado (siguen siendo las
+// mismas filas) y el reparto se quedaba viejo hasta recargar la página.
+function _rdClave(mes){
+ const ids=_rdClave.ids||(_rdClave.ids=new WeakMap());
+ const de=l=>{ if(!l) return '0'; if(!ids.has(l)) ids.set(l,_rdClave.n=(_rdClave.n||0)+1); return ids.get(l)+':'+l.length; };
+ return [mes,latestHistoryDate,de(rdFilas),de(calFilas),de(historicalRowsCache),de(omObjetivos)].join('|');
+}
 function omRepartosMes(mes){
  const k=_rdClave(mes);
  if(!_rdCache.has(k)){
@@ -23380,11 +23396,11 @@ const MMV_TRAMOS=[{desde:1.20,pct:12},{desde:1.10,pct:11},{desde:1.00,pct:10},{d
 const MMV_EXTRA=0.5, MMV_MAXIMO=13;
 // En céntimos, para que los límites exactos (1,00 · 1,10 · 1,20) no fallen por decimales.
 function _mmvCent(v){ return Math.round(Number(v)*100); }
-// Último día abierto del mes (el domingo no se abre).
-function _mmvUltimoDiaAbierto(mes){
+// Último día abierto del mes (el domingo, solo si la tienda lo tiene marcado abierto).
+function _mmvUltimoDiaAbierto(mes,tienda){
  const [a,m]=String(mes).split('-').map(Number);
  const d=new Date(a,m,0,12);
- if(d.getDay()===0) d.setDate(d.getDate()-1);
+ if(d.getDay()===0&&!(tienda&&typeof calMarca==='function'&&calMarca(tienda,_dateISO(d))==='abre')) d.setDate(d.getDate()-1);
  return a+'-'+String(m).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 // Un +0,5: compara real y comparable. cy y ly en la misma base; estricto (> en céntimos).
@@ -23926,9 +23942,11 @@ const RD_TIPO='VENTA_DIARIA_LY';
 const RD_FECHAS_FIJAS={'12':[8,22,23,24,25,26,30,31],'01':[1,5,6]};
 let rdFilas=[];         // filas guardadas del usuario
 let rdLectura=null;     // FollowUp por días leído y aún sin guardar
+let rdUsuario=null;     // de quién son: si falla la lectura se conservan, salvo que cambie el usuario
 async function rdRecargar(){
- rdFilas=[];
+ if(!sb||!currentUserId||rdUsuario!==currentUserId) rdFilas=[];
  if(!sb||!currentUserId) return rdFilas;
+ rdUsuario=currentUserId;
  try{
   // Sin filtrar por usuario, como el calendario: se toma la fila más reciente de cada tienda y mes.
   const r=await sb.from('objetivos_semanales_faro').select('*').eq('tipo_objetivo',RD_TIPO);
@@ -24538,15 +24556,18 @@ function _avA17Html(serie,id){
 const CAL_TIPO='CALENDARIO_APERTURA';
 let calFilas=[];
 let calEdicion=null;   // {mes, exc: Map tienda → {abre:Set, cierra:Set}, cambiadas:Set, error}
+let calUsuario=null, calLecturaError=false;   // si falla la lectura se conserva el calendario anterior
 async function calRecargar(){
- calFilas=[];
+ if(!sb||!currentUserId||calUsuario!==currentUserId) calFilas=[];
  if(!sb||!currentUserId) return calFilas;
+ calUsuario=currentUserId;
  try{
   // Sin filtrar por usuario: si la base deja leer el calendario de la tienda (otro coordinador), se usa el más reciente.
   const r=await sb.from('objetivos_semanales_faro').select('*').eq('tipo_objetivo',CAL_TIPO);
   if(r.error) throw r.error;
   calFilas=(r.data||[]).map(psNormalizaFilaBD).map((o,i)=>({...o,user_id:(r.data[i]||{}).user_id||null}));
- }catch(e){ _faroLog('warn','calRecargar',e); }
+  calLecturaError=false;
+ }catch(e){ calLecturaError=true; _faroLog('warn','calRecargar',e); }
  return calFilas;
 }
 // Pura: excepciones de una tienda y mes, o null si no hay calendario guardado.
@@ -24555,6 +24576,58 @@ function calExcepciones(mes,tienda,lista){
  if(!o) return null;
  try{ const j=JSON.parse(o.observaciones||'{}'); return {abre:new Set(j.abre||[]),cierra:new Set(j.cierra||[]),confirmado:true,actualizado:o.updated_at||null,de:o.user_id||null}; }
  catch(e){ return null; }
+}
+// ── El calendario como referencia de los días de apertura (28/12/2026, coordinación) ──
+// La venta del domingo llega junta en el bloque del KPIS, igual para todas las tiendas: quién abrió
+// lo dice esta marca, no el fichero. Solo cuentan las marcas del coordinador; lo previsto por el año
+// pasado no abre ni cierra un día por sí solo. Se usa desde la S52: lo ya cerrado no cambia.
+const CAL_DESDE='2026-12-21';
+// Pura salvo calFilas: 'abre', 'cierra' o null (sin marca) de una tienda y un día.
+function calMarca(tienda,fecha,lista){
+ if(!tienda||!fecha||fecha<CAL_DESDE) return null;
+ const e=calExcepciones(String(fecha).slice(0,7),tienda,lista||calFilas);
+ return !e?null:(e.abre.has(fecha)?'abre':(e.cierra.has(fecha)?'cierra':null));
+}
+function _calMas(iso,n){ const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return _rdIso(d); }
+// Tiendas marcadas abiertas el domingo de la semana que empieza el lunes «lunes».
+function calDomingoDe(lunes,ids){
+ const dom=_calMas(lunes,6);
+ return (ids||(typeof stores!=='undefined'?stores:[]).map(s=>s.id)).filter(t=>calMarca(t,dom)==='abre');
+}
+// Último día de la semana: el domingo si abre alguna de esas tiendas; si no, el sábado.
+function calFinSemana(lunes,ids){ return _calMas(lunes,calDomingoDe(lunes,ids).length?6:5); }
+// Domingos con alguna tienda marcada abierta entre dos fechas, las dos incluidas.
+function calDomingosEntre(desde,hasta,ids){
+ let n=0;
+ for(let l=getWeekBounds(desde).start;l<=hasta;l=_calMas(l,7)){ const d=_calMas(l,6); if(d>=desde&&d<=hasta&&calDomingoDe(l,ids).length) n++; }
+ return n;
+}
+// Pura. Qué se sabe de un día: apertura_prevista · apertura_confirmada · cierre_previsto ·
+// cierre_confirmado · sin_datos. Que no haya datos nunca es un cierre. Un domingo dentro de un bloque
+// no confirma nada: el bloque es igual para todas. exc: calExcepciones; dia: su día en rdReparto.
+function calEstadoDia(filas,tienda,fecha,hoy,exc,dia){
+ const pasado=fecha<hoy;
+ if(exc&&exc.abre.has(fecha)) return pasado?'apertura_confirmada':'apertura_prevista';
+ if(exc&&exc.cierra.has(fecha)) return pasado?'cierre_confirmado':'cierre_previsto';
+ if(!pasado) return dia&&dia.abierto?'apertura_prevista':'cierre_previsto';
+ const domingo=new Date(fecha+'T12:00:00').getDay()===0;
+ const suyas=_soloFilasDiarias(filas||[]).filter(r=>r.tienda===tienda&&_fechasDeFila(r).includes(fecha));
+ if(suyas.some(r=>r.comparabilidad==='cy_cerrado')) return 'cierre_confirmado';
+ return suyas.some(r=>Number(r.ventas)>0&&!(domingo&&_esBloque(r)))?'apertura_confirmada':'sin_datos';
+}
+// Registro del mes: quién abrió y quién cerró los domingos y festivos.
+function calRegistroHtml(mes,ids,excDe,reps,filas,hoy){
+ const {inicio,fin}=_omLimites(mes), out=[];
+ for(let f=inicio;f<=fin;f=_calMas(f,1)){
+  const dom=new Date(f+'T12:00:00').getDay()===0;
+  if(!dom&&!(RD_FESTIVOS[f.slice(5,7)]||[]).includes(Number(f.slice(8,10)))) continue;
+  const g={};
+  for(const t of ids){ const rep=reps.get(t), e=calEstadoDia(filas,t,f,hoy,excDe(t),rep?rep.dias.find(x=>x.fecha===f):null); (g[e]=g[e]||[]).push(t); }
+  const p=[['apertura_confirmada','abrieron'],['apertura_prevista','abrirán'],['cierre_confirmado','cerraron'],['cierre_previsto','cerrarán'],['sin_datos','por confirmar']]
+   .filter(([k])=>g[k]).map(([k,n])=>'<b'+(k==='sin_datos'?' style="color:#92400e"':'')+'>'+n+'</b> '+psEsc(g[k].length===ids.length&&ids.length>1?'todas':g[k].join(', ')));
+  out.push('<div style="padding:2px 0">'+(dom?'Domingo ':'Festivo ')+f.slice(8,10)+'/'+f.slice(5,7)+': '+p.join(' · ')+'</div>');
+ }
+ return out.length?'<div id="calRegistro" style="font-size:11.5px;color:var(--ink-mid);margin-top:8px"><div style="font-weight:800">Domingos y festivos del mes</div>'+out.join('')+'</div>':'';
 }
 function calPayload(tienda,mes,exc,userId){
  const {inicio,fin}=_omLimites(mes);
@@ -24575,6 +24648,8 @@ async function calAbrir(){
  const mes=_omtMes();
  omcEdicion=null; anEdicion=null;
  await Promise.all([calRecargar(),rdRecargar()]);
+ // Sin poder leer lo guardado no se edita: al guardar se perderían las marcas anteriores.
+ if(calLecturaError){ calEdicion=null; calRender(); const av=document.getElementById('omtAviso'); if(av) av.innerHTML='<div style="font-size:12px;margin-bottom:8px;color:var(--red)">No se ha podido leer el calendario guardado. No se abre para no perder lo que ya está marcado: inténtalo de nuevo.</div>'; return; }
  const exc=new Map(stores.map(s=>{ const e=calExcepciones(mes,s.id,calFilas); return [s.id,{abre:new Set(e?e.abre:[]),cierra:new Set(e?e.cierra:[]),guardado:!!e}]; }));
  calEdicion={mes,exc,cambiadas:new Set(),error:''};
  calRender();
@@ -24608,8 +24683,9 @@ function calRender(){
  const COL={abierto:['#dcfce7','#166534','·'],abierto_calendario:['#dbeafe','#1e40af','A'],cerrado_calendario:['#fee2e2','#991b1b','C'],cerrado:['#f1f5f9','#94a3b8',''],sin_dato_cerrado:['#f8fafc','#cbd5e1','?'],sin_dato:['#fef3c7','#92400e','?']};
  const celda=(t,x,rep)=>{
   const dia=rep?rep.dias.find(y=>y.fecha===x.f):null, est=dia?dia.estado:'sin_reparto';
-  const [bg,fg,txt]=COL[est]||['#fff','#cbd5e1','–'];
-  const tit=dia?({abierto:'Abre (vendió el día equivalente del año pasado)',abierto_calendario:'Abre (marcado)'+(dia.estimado?' · peso estimado: '+dia.motivo:''),cerrado_calendario:'Cierra (marcado)',cerrado:'Cierra (0 € el año pasado)',sin_dato_cerrado:'Sin dato del año pasado: se supone cerrado',sin_dato:'Sin dato del año pasado: se supone abierto · peso estimado'}[est]||''):'Sin reparto: falta la venta del año pasado o el calendario confirmado';
+  const marcada=ed.exc.get(t).abre.has(x.f)&&dia&&dia.abierto;
+  const [bg,fg,txt]=COL[marcada?'abierto_calendario':est]||['#fff','#cbd5e1','–'];
+  const tit=dia?({abierto:(marcada?'Abre (marcado; también vendió':'Abre (vendió')+' el día equivalente del año pasado)',abierto_calendario:'Abre (marcado)'+(dia.estimado?' · peso estimado: '+dia.motivo:''),cerrado_calendario:'Cierra (marcado)',cerrado:'Cierra (0 € el año pasado)',sin_dato_cerrado:'Sin dato del año pasado: se supone cerrado',sin_dato:'Sin dato del año pasado: se supone abierto · peso estimado'}[est]||''):'Sin reparto: falta la venta del año pasado o el calendario confirmado';
   return '<td title="'+psEsc(x.dia+'/'+ed.mes.slice(5,7)+' · '+t+' · '+tit)+'" onclick="calPulsar(\''+t+'\',\''+x.f+'\')" style="cursor:pointer;text-align:center;width:22px;height:22px;font-size:10px;font-weight:700;background:'+bg+';color:'+fg+';border:1px solid #fff'+(dia&&dia.estimado?';text-decoration:underline dotted':'')+'">'+txt+'</td>';
  };
  const cab=fechas.map(x=>'<th onclick="calPulsar(\'*\',\''+x.f+'\')" title="Cambiar este día en todas las tiendas" style="cursor:pointer;font-size:9.5px;padding:2px 0;min-width:22px;text-align:center;'+((x.dom||x.fest)?'color:var(--red)':'color:var(--ink-soft)')+'">'+x.ds+'<br>'+x.dia+'</th>').join('');
@@ -24621,6 +24697,7 @@ function calRender(){
   +'<div style="font-size:11px;color:var(--ink-soft);margin:2px 0 8px">Lo previsto sale de la venta del año pasado: abre si su día equivalente vendió. Pulsa una casilla para marcar lo que cambia este año: <b>A</b> abre, <b>C</b> cierra, otra vez para volver a lo previsto. Pulsa el día de arriba para todas. «?» sin dato del año pasado (amarillo: se supone abierto con peso estimado; gris: se supone cerrado). Subrayado: peso estimado. Se guarda en FARO y se ve desde cualquier ordenador.</div>'
   +(ed.error?'<div style="font-size:12px;color:var(--red);margin-bottom:6px">'+psEsc(ed.error)+'</div>':'')
   +'<div style="overflow-x:auto"><table style="border-collapse:collapse"><thead><tr><th></th>'+cab+'<th></th></tr></thead><tbody>'+filas+'</tbody></table></div>'
+  +calRegistroHtml(ed.mes,ids,t=>ed.exc.get(t),reps,historicalRowsCache,_cmHoyISO())
   +'<div style="display:flex;gap:8px;margin-top:8px;align-items:center"><button class="btn btn-p btn-sm" onclick="calGuardar()">Guardar calendario'+(ed.cambiadas.size?' ('+ed.cambiadas.size+' tienda'+(ed.cambiadas.size>1?'s':'')+')':'')+'</button><button class="btn btn-g btn-sm" onclick="calEdicion=null;calRender()">Cerrar</button></div></div>';
 }
 // Pura: lo que se guarda y lo que se quita (sin excepciones y sin calendario confirmado: fuera).
@@ -24652,7 +24729,11 @@ async function calGuardar(){
     .eq('semana_inicio',_omLimites(ed.mes).inicio).in('tienda',c.quitar);
    if(b.error) throw b.error;
   }
-  calEdicion=null; calRender(); await calRecargar(); await omTabRender();
+  calEdicion=null; calRender(); await calRecargar();
+  // Todo lo que depende del calendario se recalcula ya, sin recargar la página.
+  if(realDataLoaded){ renderSG(); renderRL(); renderKT(); }
+  if(document.getElementById('tab-plan')?.classList.contains('active')&&typeof renderPlanSemanal==='function') renderPlanSemanal();
+  await omTabRender();
   const av=document.getElementById('omtAviso');
   if(av) av.innerHTML='<div style="font-size:12px;margin-bottom:8px;color:var(--green)">Calendario guardado: '+c.guardar.length+' tienda(s)'+(c.quitar.length?', '+c.quitar.length+' vuelven a lo previsto':'')+'.</div>';
  }catch(e){ _faroLog('error','calGuardar',e); ed.error='No se ha podido guardar: '+_persistErrorText(e); calRender(); }
@@ -25775,7 +25856,7 @@ function _cierreSemanasTienda(mes,id,filasCache){
  for(const r of filas){ const w=getWeekBounds(r.fecha).start; if(!grupos.has(w)) grupos.set(w,[]); grupos.get(w).push(r); }
  return [...grupos.keys()].sort().map(w=>{
   const b=getWeekBounds(w);
-  const sab=new Date(b.end+'T12:00:00'); sab.setDate(sab.getDate()-1);
+  const sab=new Date(b.end+'T12:00:00'); if(!(typeof calMarca==='function'&&calMarca(id,b.end)==='abre')) sab.setDate(sab.getDate()-1);
   const d=consolidateHistoryRows(grupos.get(w)).get(id)||null;
   return {desde:b.start<inicio?inicio:b.start,hasta:_dateISO(sab)>fin?fin:_dateISO(sab),d,k:d?_dirAgregar([{id,d}]):null};
  }).filter(x=>x.d&&_historyValid(x.d.sales));
@@ -25898,7 +25979,7 @@ function _gerSemanaDatos(ini,ids){
  return ids.map(id=>{
   const base=agg.get(id)||null;
   const dias=new Set(filas.filter(r=>r.tienda===id&&_historyValid(r.ventas)).flatMap(r=>_fechasDeFila(r))
-   .filter(f=>f>=ini&&f<=fin&&new Date(f+'T12:00:00').getDay()!==0));
+   .filter(f=>f>=ini&&f<=fin&&(new Date(f+'T12:00:00').getDay()!==0||(typeof calMarca==='function'&&calMarca(id,f)==='abre'))));
   return {id,d:base?{...base}:null,dias:dias.size};
  });
 }
@@ -28646,7 +28727,7 @@ function _cierreSemanaPasos(e){
  const sc=e.semanaCompleta||{completa:false};
  const mvPend=e.kpisAlDia===false;
  const p1={clave:'datos',titulo:'Datos de la S'+_isoWeek(e.semEval),ok:!!sc.completa&&!mvPend,
-  texto:(sc.completa?'Semana completa, de lunes a sábado.':(typeof _faroSemanaCompletaTexto==='function'?_faroSemanaCompletaTexto(sc):'Faltan días.'))
+  texto:(sc.completa?'Semana completa, de lunes a sábado'+((sc.domingo||[]).length?' y el domingo en '+sc.domingo.join(', '):'')+'.':(typeof _faroSemanaCompletaTexto==='function'?_faroSemanaCompletaTexto(sc):'Faltan días.'))
    +(mvPend?' Marcas Verdes, Selectivo y Club aún no son de esta semana: falta el KPIS del lunes con «Sí». No se cierra sin ellas salvo con «Cerrar sin Marcas Verdes».':'')};
  // 07/12/2026: Colorido y Tratamiento solo se exigen en las tiendas que los tienen como
  // objetivo (en la semana que se cierra o en la nueva). Quien no trabaja Selectivo cierra igual.
@@ -29634,7 +29715,10 @@ function _visSemanaTienda(filas,lunes,factor,hoy){
  const v=psVentaSemanaConIva(enSemana,factor);
  // Días que faltan: misma regla que el aviso de arriba y el cierre semanal (_faroEstadoDia).
  const esperados=[0,1,2,3,4,5].map(i=>_visSumaDias(lunes,i));
- const faltan=esperados.filter(f=>!_faroEstadoDia(enSemana,null,f,hoy).ok);
+ const tienda=(enSemana[0]||{}).tienda||null, abreDom=typeof calMarca==='function'&&calMarca(tienda,domingo)==='abre';
+ if(abreDom) esperados.push(domingo);
+ const finSem=abreDom?domingo:sabado;
+ const faltan=esperados.filter(f=>!_faroEstadoDia(enSemana,tienda,f,hoy).ok);
  const valido=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x));
  // UPT: media de los días ponderada por tickets, una fila por día (la del comparativo si la hay).
  const porDia=new Map();
@@ -29646,7 +29730,7 @@ function _visSemanaTienda(filas,lunes,factor,hoy){
  const upt=(cu,ct)=>{ let u=0,t=0; for(const r of porDia.values()) if(valido(r[cu])&&valido(r[ct])&&Number(r[ct])>0){ u+=Number(r[cu])*Number(r[ct]); t+=Number(r[ct]); } return t>0?u/t:null; };
  const venta=v.salesComp, ventaLY=v.salesLYComp;
  return {
-  lunes, sabado, completa:!faltan.length&&(!hoy||sabado<hoy), terminada:!hoy||sabado<hoy, faltan,
+  lunes, sabado, completa:!faltan.length&&(!hoy||finSem<hoy), terminada:!hoy||finSem<hoy, faltan,
   venta, ventaLY, vsVenta:_visPct(venta,ventaLY),
   tickets:v.tickComp, ticketsLY:v.tickLYComp, vsTickets:_visPct(v.tickComp,v.tickLYComp),
   ticketMedio:v.tick?v.sales/v.tick:null, ticketMedioLY:(v.tickLY&&v.salesLY!==null)?v.salesLY/v.tickLY:null,
@@ -30025,6 +30109,8 @@ function _faroEstadoDia(filas,tienda,fecha,hoy){
  const marca=_comparabilidadDeFilas(diarias);
  if(marca==='cy_cerrado') return {fecha,tienda,estado:'cerrado',ok:true,esperado:true,marca};
  const conVenta=diarias.filter(r=>_faroDiaValor(r.ventas));
+ // Cierre marcado por el coordinador en el calendario de apertura: no falta el dato. Sin marca, falta.
+ if(!conVenta.length&&typeof calMarca==='function'&&calMarca(tienda,fecha)==='cierra') return {fecha,tienda,estado:'cerrado',ok:true,esperado:true,marca};
  if(!conVenta.length) return {fecha,tienda,estado:del.some(r=>_esFuenteMes(r.fuente))?'solo_acumulado':'ausente',ok:false,esperado:true,marca};
  const bloque=conVenta.every(r=>_esBloque(r));
  if(!conVenta.some(r=>_faroDiaValor(r.ventas_ly))&&_esComparable(marca)) return {fecha,tienda,estado:'sin_comparable',ok:false,esperado:true,marca,bloque};
@@ -30037,18 +30123,22 @@ function _faroUltimoDiaEsperado(hoy){
 }
 // Ese día, tienda a tienda, con la misma regla.
 function _faroDiaEsperado(filas,tiendas,hoy){
- const fecha=_faroUltimoDiaEsperado(hoy);
- const dias=(tiendas||[]).map(t=>_faroEstadoDia(filas,t,fecha,hoy));
+ let fecha=_faroUltimoDiaEsperado(hoy);
+ // Si ayer fue domingo, las tiendas que abrieron se miran ese domingo; las demás, el sábado.
+ const d=new Date(hoy+'T12:00:00'); d.setDate(d.getDate()-1); const ayer=_dateISO(d);
+ const abre=t=>ayer>fecha&&typeof calMarca==='function'&&calMarca(t,ayer)==='abre';
+ const dias=(tiendas||[]).map(t=>_faroEstadoDia(filas,t,abre(t)?ayer:fecha,hoy));
+ if((tiendas||[]).some(abre)) fecha=ayer;
  return {fecha,ok:dias.length>0&&dias.every(x=>x.ok),dias};
 }
 const FARO_ESTADO_DIA_TEXTO={ausente:'falta',sin_comparable:'sin comparable (falta la venta del año pasado)',solo_acumulado:'solo está el acumulado del mes, falta el dato diario'};
 function _faroDiaEsperadoTexto(r){
  const DIA=['dom','lun','mar','mié','jue','vie','sáb'];
- const dia=DIA[new Date(r.fecha+'T12:00:00Z').getUTCDay()]+' '+r.fecha.slice(8,10)+'/'+r.fecha.slice(5,7);
- if(r.ok) return 'datos del '+dia+' completos';
+ const txt=f=>DIA[new Date(f+'T12:00:00Z').getUTCDay()]+' '+f.slice(8,10)+'/'+f.slice(5,7);
+ if(r.ok) return 'datos del '+txt(r.fecha)+' completos';
  const grupos=new Map();
- for(const x of r.dias.filter(x=>!x.ok)){ if(!grupos.has(x.estado)) grupos.set(x.estado,[]); grupos.get(x.estado).push(x.tienda); }
- return [...grupos.entries()].map(([est,ts])=>'dato del '+dia+': '+(FARO_ESTADO_DIA_TEXTO[est]||est)+' en '+(ts.length===r.dias.length?'todas las tiendas':ts.join(', '))).join(' · ');
+ for(const x of r.dias.filter(x=>!x.ok)){ const k=(x.fecha||r.fecha)+'|'+x.estado; if(!grupos.has(k)) grupos.set(k,[]); grupos.get(k).push(x.tienda); }
+ return [...grupos.entries()].map(([k,ts])=>[k.slice(11),ts,txt(k.slice(0,10))]).map(([est,ts,dia])=>'dato del '+dia+': '+(FARO_ESTADO_DIA_TEXTO[est]||est)+' en '+(ts.length===r.dias.length?'todas las tiendas':ts.join(', '))).join(' · ');
 }
 // Último día con venta diaria cargada (un bloque viernes + sábado cuenta hasta el sábado).
 function _faroUltimoDiaConDatos(filas){
@@ -30072,22 +30162,27 @@ function _faroAvisoMesNuevo(hoy,hasta,cerrado){
 }
 function _faroUltimaSemanaCerrada(hoy){
  const l=_visLunes(hoy);
- return _visSumaDias(l,5)<hoy?l:_visSumaDias(l,-7);
+ // Durante un domingo con alguna tienda abierta la semana todavía no ha terminado.
+ const fin=typeof calFinSemana==='function'?calFinSemana(l):_visSumaDias(l,5);
+ return fin<hoy?l:_visSumaDias(l,-7);
 }
 // ¿Tienen todas las tiendas completos los días de lunes a sábado de esa semana?
 // Regla única de _faroEstadoDia: la misma del aviso de arriba, del cierre semanal y de Visitas.
 function _faroSemanaCompleta(filas,tiendas,lunes,hoy){
  const esperados=[0,1,2,3,4,5].map(i=>_visSumaDias(lunes,i));
- const terminada=!hoy||_visSumaDias(lunes,5)<hoy;
+ // El domingo solo se espera en las tiendas que lo tienen marcado abierto.
+ const domingo=typeof calDomingoDe==='function'?calDomingoDe(lunes,tiendas||[]):[];
  const res=(tiendas||[]).map(t=>{
-  const mal=esperados.map(f=>_faroEstadoDia(filas,t,f,hoy)).filter(d=>!d.ok);
+  const abre=domingo.includes(t), terminada=!hoy||_visSumaDias(lunes,abre?6:5)<hoy;
+  const mal=(abre?[...esperados,_visSumaDias(lunes,6)]:esperados).map(f=>_faroEstadoDia(filas,t,f,hoy)).filter(d=>!d.ok);
   return {tienda:t,faltan:mal.map(d=>d.fecha),motivos:mal,terminada};
  });
- return {lunes,completa:res.length>0&&res.every(x=>x.terminada&&!x.faltan.length),tiendas:res};
+ return {lunes,completa:res.length>0&&res.every(x=>x.terminada&&!x.faltan.length),tiendas:res,domingo};
 }
 // Texto corto: «completa» o qué días faltan y en cuántas tiendas.
 function _faroSemanaCompletaTexto(r){
- const sem='Semana '+_isoWeek(r.lunes)+' ('+_visFechaES(r.lunes).slice(0,5)+'–'+_visFechaES(_visSumaDias(r.lunes,5)).slice(0,5)+')';
+ const dom=r.domingo||[];
+ const sem='Semana '+_isoWeek(r.lunes)+' ('+_visFechaES(r.lunes).slice(0,5)+'–'+_visFechaES(_visSumaDias(r.lunes,dom.length?6:5)).slice(0,5)+(dom.length?'; domingo: '+(dom.length===r.tiendas.length?'todas las tiendas':dom.join(', ')):'')+')';
  if(r.completa) return sem+': completa en todas las tiendas';
  const DIA=['lun','mar','mié','jue','vie','sáb','dom'];
  const grupos=new Map();
@@ -30144,10 +30239,10 @@ function _cmesFecha(iso){ return iso?iso.slice(8,10)+'/'+iso.slice(5,7):''; }
 function _cmesNombreMes(mes){ const M=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']; return M[Number(mes.slice(5,7))-1]+' de '+mes.slice(0,4); }
 function _cmesUltimoDia(mes){ const [a,m]=mes.split('-').map(Number); return mes+'-'+String(new Date(Date.UTC(a,m,0)).getUTCDate()).padStart(2,'0'); }
 function _cmesMesSiguiente(mes){ const [a,m]=mes.split('-').map(Number); return m===12?(a+1)+'-01':a+'-'+String(m+1).padStart(2,'0'); }
-// Días comerciales del mes (lunes a sábado) ya terminados.
-function _cmesDiasComerciales(mes,hoy){
+// Días comerciales del mes ya terminados: de lunes a sábado y los domingos marcados abiertos de la tienda.
+function _cmesDiasComerciales(mes,hoy,tienda){
  const out=[], fin=_cmesUltimoDia(mes);
- for(let f=mes+'-01';f<=fin;f=_visSumaDias(f,1)) if(new Date(f+'T12:00:00Z').getUTCDay()!==0&&(!hoy||f<hoy)) out.push(f);
+ for(let f=mes+'-01';f<=fin;f=_visSumaDias(f,1)) if((new Date(f+'T12:00:00Z').getUTCDay()!==0||(typeof calMarca==='function'&&calMarca(tienda,f)==='abre'))&&(!hoy||f<hoy)) out.push(f);
  return out;
 }
 // Lunes de las semanas con algún día del mes.
@@ -30186,6 +30281,7 @@ function cmesDatosMes(e){
  const dias=_cmesDiasComerciales(e.mes,e.hoy), lunes=_cmesLunesDelMes(e.mes).filter(l=>!e.hoy||l<e.hoy);
  const festivos=e.festivos||_cmesFestivos(e.filas,e.tiendas);
  const tiendas=(e.tiendas||[]).map(t=>{
+  const dias=_cmesDiasComerciales(e.mes,e.hoy,t);
   const est=dias.map(f=>_faroEstadoDia(e.filas,t,f,e.hoy));
   const de=(...s)=>est.filter(x=>s.includes(x.estado));
   const conMarca=m=>est.filter(x=>x.estado==='marcado'&&(Array.isArray(m)?m.includes(x.marca):x.marca===m));
@@ -30220,7 +30316,7 @@ function cmesDatosMes(e){
   const mv=_cmesNum((e.mv||{})[t]);
   item('mv','Marcas Verdes',mv!==null?'verde':'amarillo',mv!==null?_cmesPct(mv)+' frente al año pasado':'pendiente del KPIS semanal');
   item('division','Venta por división',(e.division||{})[t]?'verde':'amarillo',(e.division||{})[t]?'cargada':'pendiente del fichero de divisiones');
-  const semMal=lunes.filter(l=>est.some(x=>!x.ok&&x.fecha>=l&&x.fecha<=_visSumaDias(l,5)));
+  const semMal=lunes.filter(l=>est.some(x=>!x.ok&&x.fecha>=l&&x.fecha<=_visSumaDias(l,6)));
   item('semanas','Semanas del mes',semMal.length?'rojo':'verde',
    (lunes.length-semMal.length)+'/'+lunes.length+' completas'+(semMal.length?' · con faltas: '+semMal.map(l=>'S'+_isoWeek(l)).join(', '):''));
   const conFoco=new Set((e.focos||[]).filter(f=>f.tienda===t).map(f=>String(f.semana_inicio).slice(0,10)));
