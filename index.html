@@ -11966,7 +11966,9 @@ async function _correoFichaObjetivo(storeId,modo,item){
 // Club en euros (22/11/2026, coordinación): del último mes del Excel «evol vta fidelizada»
 // hasta «hasta», la venta con cliente identificado y cuánto faltó para el 60 %,
 // también por día abierto (lunes a sábado). Sin ese mes cargado, null.
-function _clubPenetracion(storeId,hasta,filas){
+// 28/12/2026 (coordinación): con «reciente», solo vale el mes del periodo o el anterior; un
+// rapport no enseña los euros de un mes más antiguo porque falte cargar el fichero.
+function _clubPenetracion(storeId,hasta,filas,reciente){
  const mesTope=String(hasta||'').slice(0,7);
  if(!mesTope) return null;
  const porMes=new Map();
@@ -11979,6 +11981,7 @@ function _clubPenetracion(storeId,hasta,filas){
  }
  const mes=[...porMes.keys()].sort().pop();
  if(!mes) return null;
+ if(reciente){ const [ya,ma]=mesTope.split('-').map(Number); if(mes<(ma===1?(ya-1)+'-12':ya+'-'+String(ma-1).padStart(2,'0'))) return null; }
  const r=porMes.get(mes), ventas=Number(r.ventas), ident=Number(r.ventas_identificadas);
  const [a,m]=mes.split('-').map(Number), n=new Date(a,m,0).getDate();
  let dias=0; for(let i=1;i<=n;i++){
@@ -12552,7 +12555,7 @@ async function modalCorreoPreparar(copiar){
  const filas=(historicalRowsCache||[]).filter(r=>r.tienda===s.id);
  const datos={s,d,etiqueta,modo,fecha:it.date||null,desde,hasta,mes,om,evol:_rapportEvolFicha(),tendencia:_rapportTendenciaFicha(),obs:modalCorreoObs,hoy:_dateISO(new Date()),
   estado:_correoFichaEstado(filas,desde,hasta),objetivo,promos:_correoFichaPromos(s.id,desde,hasta),firma:currentUser||'',
-  focoTienda,focoPlan,familias,comerciales:a18Com||null,incidencias:(typeof _incDelPeriodo==='function'?_incDelPeriodo(incidencias,[s.id],desde,hasta,'tienda',(latestHistoryDate&&hasta>=latestHistoryDate)?_dateISO(new Date()):null):[]),mmv:_mmvFichaDatos(s.id,d,_modalMesDe(it),modo,hasta),club:_clubPenetracion(s.id,hasta,typeof fidDatos!=='undefined'?fidDatos:[])};
+  focoTienda,focoPlan,familias,comerciales:a18Com||null,incidencias:(typeof _incDelPeriodo==='function'?_incDelPeriodo(incidencias,[s.id],desde,hasta,'tienda',(latestHistoryDate&&hasta>=latestHistoryDate)?_dateISO(new Date()):null):[]),mmv:_mmvFichaDatos(s.id,d,_modalMesDe(it),modo,hasta),club:_clubPenetracion(s.id,hasta,typeof fidDatos!=='undefined'?fidDatos:[],true)};
  modalCorreoDatos=datos;
  const html=_correoFichaHtml(datos);
  w.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px">'
